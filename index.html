@@ -11,9 +11,15 @@
     <meta name="apple-mobile-web-app-title" content="Suivi Séries">
     <title>Suivi Séries — Votre vidéothèque</title>
     <link rel="manifest" href="./manifest.json">
-    <link rel="icon" type="image/svg+xml" href="./icon.svg">
-    <link rel="apple-touch-icon" href="./icon.svg">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+    <link rel="apple-touch-icon" href="./icon-192.png">
     <script>
+        window.__deferredInstallPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            window.__deferredInstallPrompt = e;
+            window.dispatchEvent(new Event('pwa-install-ready'));
+        });
         if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -186,8 +192,8 @@
                 <div id="theme-color-picker" class="grid grid-cols-6 gap-2.5 pt-1"></div>
             </div>
             <div id="install-app-card" class="glass-card rounded-3xl p-5 space-y-3 border border-white/10">
-                <div class="flex items-center gap-3 min-w-0"><div class="w-11 h-11 rounded-2xl btn-cinema flex items-center justify-center text-white text-xl shrink-0 shadow-md"><i class="ph-fill ph-device-mobile-camera"></i></div><div class="min-w-0"><h3 class="text-sm font-extrabold text-white truncate">Icône sur l'écran d'accueil</h3><p id="install-app-subtitle" class="text-[11px] text-zinc-400 leading-snug">Ouvrez Suivi Séries comme une vraie application.</p></div></div>
-                <button type="button" id="install-home-btn" class="w-full py-3 px-4 rounded-2xl btn-cinema active:scale-[0.99] text-white font-bold text-xs transition flex items-center justify-center gap-2"><i class="ph-bold ph-plus-square text-base"></i><span>Mettre sur l'écran d'accueil</span></button>
+                <div class="flex items-center gap-3 min-w-0"><div class="w-11 h-11 rounded-2xl btn-cinema flex items-center justify-center text-white text-xl shrink-0 shadow-md"><i class="ph-fill ph-device-mobile-camera"></i></div><div class="min-w-0"><h3 class="text-sm font-extrabold text-white truncate">Installer l'application</h3><p id="install-app-subtitle" class="text-[11px] text-zinc-400 leading-snug">Ouvrez Suivi Séries comme une vraie application.</p></div></div>
+                <button type="button" id="install-home-btn" class="w-full py-3 px-4 rounded-2xl btn-cinema active:scale-[0.99] text-white font-bold text-xs transition flex items-center justify-center gap-2"><i class="ph-bold ph-download-simple text-base"></i><span>Installer sur l'écran d'accueil</span></button>
             </div>
             <div class="glass-card rounded-3xl p-5 space-y-3 border border-white/10">
                 <div class="flex items-center gap-3 min-w-0"><div class="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-300 text-xl shrink-0"><i class="ph-fill ph-share-network"></i></div><div class="min-w-0"><h3 class="text-sm font-extrabold text-white truncate">Partager l'application</h3><p class="text-[11px] text-zinc-400 leading-snug">Invitez vos proches à suivre leurs séries gratuitement.</p></div></div>
@@ -230,7 +236,7 @@
     </div>
     <div id="install-guide-modal" class="fixed inset-0 z-[92] bg-black/85 backdrop-blur-md hidden items-center justify-center p-4">
         <div class="glass-card rounded-[32px] max-w-sm w-full p-6 space-y-4 border border-white/15 shadow-2xl">
-            <div class="flex items-center justify-between"><div class="flex items-center gap-2.5"><div class="w-10 h-10 rounded-2xl btn-cinema flex items-center justify-center text-white text-lg"><i class="ph-fill ph-device-mobile"></i></div><h3 class="text-base font-extrabold text-white">Ajouter à l'écran d'accueil</h3></div><button type="button" id="close-install-guide-btn" class="w-8 h-8 rounded-full bg-white/10 text-zinc-300 flex items-center justify-center"><i class="ph-bold ph-x text-xs"></i></button></div>
+            <div class="flex items-center justify-between"><div class="flex items-center gap-2.5"><div class="w-10 h-10 rounded-2xl btn-cinema flex items-center justify-center text-white text-lg"><i class="ph-fill ph-device-mobile"></i></div><h3 class="text-base font-extrabold text-white">Installer sur l'écran d'accueil</h3></div><button type="button" id="close-install-guide-btn" class="w-8 h-8 rounded-full bg-white/10 text-zinc-300 flex items-center justify-center"><i class="ph-bold ph-x text-xs"></i></button></div>
             <div id="install-guide-steps" class="space-y-2.5 text-xs text-zinc-300 leading-relaxed"></div>
             <button type="button" id="ok-install-guide-btn" class="w-full py-3 rounded-2xl btn-cinema text-white font-bold text-xs transition">J'ai compris</button>
         </div>
@@ -602,15 +608,101 @@
             modifyUserShow(id, { currentSeason: curS, currentEpisode: curE, status: 'En cours', updatedAt: Date.now() });
             showToast('Épisode validé (+5 pts) !', 'success');
         };
-        window.openDetailModal = (id) => { const s = userShows.find(x => x.id === id); if (!s) return; selectedShowId = id; viewedDetailSeason = s.currentSeason || 1; populateDetailModal(s); document.getElementById('detail-modal').classList.remove('hidden'); document.getElementById('detail-modal').classList.add('flex'); };
+        window.switchRecapMode = function(mode) {
+            activeRecapMode = mode;
+            const epBtn = document.getElementById('recap-tab-ep');
+            const sBtn = document.getElementById('recap-tab-season');
+            if (mode === 'episode') {
+                epBtn.className = 'px-2 py-1 rounded-md text-[10px] font-bold btn-cinema text-white transition';
+                sBtn.className = 'px-2 py-1 rounded-md text-[10px] font-bold text-zinc-400 hover:text-white transition';
+            } else {
+                sBtn.className = 'px-2 py-1 rounded-md text-[10px] font-bold btn-cinema text-white transition';
+                epBtn.className = 'px-2 py-1 rounded-md text-[10px] font-bold text-zinc-400 hover:text-white transition';
+            }
+            const show = userShows.find(s => s.id === selectedShowId);
+            if (show) renderPreviouslyRecap(show);
+        };
+        function renderPreviouslyRecap(show) {
+            const box = document.getElementById('detail-recap-box');
+            const headingEl = document.getElementById('detail-recap-heading');
+            const textEl = document.getElementById('detail-recap-text');
+            const curS = show.currentSeason || 1;
+            const curE = show.currentEpisode || 1;
+            if (curS === 1 && curE <= 1) {
+                box.classList.add('hidden');
+                return;
+            }
+            let targetEp = null;
+            let label = '';
+            if (activeRecapMode === 'season' && curS > 1) {
+                const prevSeasonEps = show.episodesBySeason?.[String(curS - 1)];
+                if (Array.isArray(prevSeasonEps) && prevSeasonEps.length > 0) {
+                    const lastEp = prevSeasonEps[prevSeasonEps.length - 1];
+                    label = 'Fin de la Saison ' + (curS - 1) + ' — Ép. ' + lastEp.number + ' : ' + lastEp.name;
+                    targetEp = lastEp;
+                } else {
+                    label = 'Saison ' + (curS - 1) + ' terminée';
+                }
+            } else {
+                if (curE > 1) {
+                    const sEps = show.episodesBySeason?.[String(curS)] || [];
+                    targetEp = sEps.find(e => e.number === curE - 1);
+                    label = 'S' + String(curS).padStart(2, '0') + ' • E' + String(curE - 1).padStart(2, '0') + (targetEp?.name ? ' — ' + targetEp.name : '');
+                } else if (curS > 1) {
+                    const prevSeasonEps = show.episodesBySeason?.[String(curS - 1)] || [];
+                    targetEp = prevSeasonEps[prevSeasonEps.length - 1];
+                    label = 'S' + String(curS - 1).padStart(2, '0') + ' • E' + String(targetEp?.number || 1).padStart(2, '0') + (targetEp?.name ? ' — ' + targetEp.name : '');
+                }
+            }
+            box.classList.remove('hidden');
+            headingEl.textContent = label;
+            const rawSummary = targetEp?.summary || '';
+            if (!rawSummary) {
+                textEl.textContent = show.notes
+                    ? 'Votre mémo personnel : "' + show.notes + '"'
+                    : 'Aucun résumé détaillé disponible pour cet épisode. Utilisez le carnet de notes ci-dessous pour noter vos repères !';
+                return;
+            }
+            textEl.textContent = rawSummary;
+            translateTextToFrench(rawSummary).then(fr => {
+                if (fr && document.getElementById('detail-recap-heading').textContent === label) {
+                    textEl.textContent = fr;
+                }
+            });
+        }
+        function renderSeasonPillsAndEpisodes(show) {
+            const pillsContainer = document.getElementById('detail-season-pills');
+            const checklistContainer = document.getElementById('detail-episodes-checklist');
+            const curS = show.currentSeason || 1;
+            const curE = show.currentEpisode || 1;
+            const seasonKeys = Object.keys(show.episodesBySeason || {}).map(Number).sort((a, b) => a - b);
+            const seasonsList = seasonKeys.length > 0 ? seasonKeys : Array.from({ length: Math.max(curS + 3, 5) }, (_, i) => i + 1);
+            if (!seasonsList.includes(viewedDetailSeason)) viewedDetailSeason = seasonsList[0] || 1;
+            pillsContainer.innerHTML = seasonsList.map(s => '<button type="button" onclick="selectDetailSeason(' + s + ')" class="px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition ' + (s === viewedDetailSeason ? 'btn-cinema text-white' : 'glass-pill text-zinc-400 hover:text-white') + '">Saison ' + s + '</button>').join('');
+            let eps = show.episodesBySeason?.[String(viewedDetailSeason)];
+            if (!Array.isArray(eps) || eps.length === 0) {
+                eps = Array.from({ length: Math.max(curE + 6, 12) }, (_, i) => ({ number: i + 1, name: 'Épisode ' + (i + 1) }));
+            }
+            checklistContainer.innerHTML = eps.map(ep => {
+                const isWatched = show.status === 'Terminée' || viewedDetailSeason < curS || (viewedDetailSeason === curS && ep.number < curE);
+                const isNext = show.status !== 'Terminée' && viewedDetailSeason === curS && ep.number === curE;
+                return '<div onclick="setResumePoint(' + viewedDetailSeason + ', ' + ep.number + ')" class="flex items-center justify-between gap-3 p-2.5 rounded-xl border cursor-pointer transition ' + (isNext ? 'bg-indigo-500/15 border-indigo-500/40' : (isWatched ? 'bg-white/[0.02] border-white/5 opacity-65' : 'bg-cinema-950/60 border-white/5')) + '"><span class="text-xs font-semibold text-white truncate">E' + String(ep.number).padStart(2, '0') + ' • ' + escapeHtml(ep.name) + '</span><span class="text-[10px] font-bold text-indigo-300 shrink-0">' + (isNext ? 'En cours' : 'Reprendre') + '</span></div>';
+            }).join('');
+        }
+        window.selectDetailSeason = (s) => { viewedDetailSeason = s; const show = userShows.find(x => x.id === selectedShowId); if (show) renderSeasonPillsAndEpisodes(show); };
+        window.setResumePoint = (s, ep) => { if (!selectedShowId) return; modifyUserShow(selectedShowId, { currentSeason: s, currentEpisode: ep, status: 'En cours', updatedAt: Date.now() }); showToast('Reprise sur S' + String(s).padStart(2, '0') + 'E' + String(ep).padStart(2, '0'), 'success'); };
+        window.openDetailModal = (id) => { const s = userShows.find(x => x.id === id); if (!s) return; selectedShowId = id; viewedDetailSeason = s.currentSeason || 1; activeRecapMode = 'episode'; populateDetailModal(s, true); document.getElementById('detail-modal').classList.remove('hidden'); document.getElementById('detail-modal').classList.add('flex'); };
         function closeDetailModal() { selectedShowId = null; document.getElementById('detail-modal').classList.add('hidden'); document.getElementById('detail-modal').classList.remove('flex'); }
         document.getElementById('close-detail-btn').onclick = closeDetailModal; document.getElementById('save-close-detail-btn').onclick = closeDetailModal;
         document.getElementById('delete-show-btn').onclick = async () => { if (selectedShowId && await askConfirmation('Supprimer', 'Retirer cette série ?')) { const id = selectedShowId; closeDetailModal(); removeUserShow(id); } };
-        function populateDetailModal(s) {
+        function populateDetailModal(s, resetSeason = false) {
+            if (resetSeason) viewedDetailSeason = s.currentSeason || 1;
             document.getElementById('detail-banner').src = s.banner || s.poster; document.getElementById('detail-poster').src = s.poster;
             document.getElementById('detail-title').textContent = s.title; document.getElementById('detail-current-ep-code').textContent = 'S' + String(s.currentSeason || 1).padStart(2, '0') + ' • E' + String(s.currentEpisode || 1).padStart(2, '0');
             document.getElementById('detail-status').value = s.status || 'En cours'; document.getElementById('detail-platform').value = s.platform || 'Netflix'; document.getElementById('detail-mode').value = s.viewingMode || 'Solo';
             document.getElementById('detail-notes').value = s.notes || '';
+            renderPreviouslyRecap(s);
+            renderSeasonPillsAndEpisodes(s);
             if (s.summary) { document.getElementById('detail-summary-box').classList.remove('hidden'); document.getElementById('detail-summary').textContent = s.summary; }
         }
         document.getElementById('detail-next-ep-btn').onclick = () => { if (selectedShowId) advanceNextEpisode(selectedShowId); };
@@ -631,9 +723,42 @@
         };
         function escapeHtml(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
         function stripHtml(html) { const d = document.createElement('div'); d.innerHTML = html || ''; return (d.textContent || '').trim(); }
-        let deferredPrompt = null;
-        window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; });
-        document.getElementById('install-home-btn').onclick = async () => { if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; } else { document.getElementById('install-guide-steps').innerHTML = '<p>Appuyez sur les <strong>3 petits points (⋮)</strong> en haut à droite de Chrome puis sur <strong>« Ajouter à l\'écran d\'accueil »</strong>.</p>'; document.getElementById('install-guide-modal').classList.remove('hidden'); document.getElementById('install-guide-modal').classList.add('flex'); } };
+        let deferredPrompt = window.__deferredInstallPrompt || null;
+        window.addEventListener('pwa-install-ready', () => {
+            deferredPrompt = window.__deferredInstallPrompt;
+            const sub = document.getElementById('install-app-subtitle');
+            if (sub) sub.textContent = 'Prêt à installer directement en 1 clic !';
+        });
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            const sub = document.getElementById('install-app-subtitle');
+            if (sub) sub.textContent = 'Prêt à installer directement en 1 clic !';
+        });
+        window.addEventListener('appinstalled', () => {
+            deferredPrompt = null;
+            const card = document.getElementById('install-app-card');
+            if (card) card.classList.add('hidden');
+            showToast('Application installée sur votre écran d\'accueil !', 'success');
+        });
+        document.getElementById('install-home-btn').onclick = async () => {
+            const promptEvent = deferredPrompt || window.__deferredInstallPrompt;
+            if (promptEvent) {
+                promptEvent.prompt();
+                const { outcome } = await promptEvent.userChoice;
+                if (outcome === 'accepted') {
+                    deferredPrompt = null;
+                    window.__deferredInstallPrompt = null;
+                }
+            } else {
+                const isLocal = window.location.protocol === 'file:' || window.location.protocol === 'content:';
+                document.getElementById('install-guide-steps').innerHTML = isLocal
+                    ? '<p>Pour une installation directe en 1 clic, ouvrez le site hébergé sur <strong>GitHub Pages</strong> (et non le fichier local), ou utilisez <strong>Shortcut Maker</strong> sur Android.</p>'
+                    : '<p>Appuyez sur les <strong>3 petits points (⋮)</strong> en haut à droite de Chrome puis sur <strong>« Installer l\'application »</strong> (ou <em>Ajouter à l\'écran d\'accueil</em>).</p>';
+                document.getElementById('install-guide-modal').classList.remove('hidden');
+                document.getElementById('install-guide-modal').classList.add('flex');
+            }
+        };
         document.getElementById('close-install-guide-btn').onclick = () => document.getElementById('install-guide-modal').classList.add('hidden');
         document.getElementById('ok-install-guide-btn').onclick = () => document.getElementById('install-guide-modal').classList.add('hidden');
         document.getElementById('share-app-btn').onclick = () => { if (navigator.share) navigator.share({ title: 'Suivi Séries', url: window.location.href }); else showToast('Lien copié !', 'success'); };
