@@ -1,0 +1,20 @@
+{
+  "name": "Suivi Séries",
+  "short_name": "Suivi Séries",
+  "description": "Suivez vos séries, notez votre épisode en cours et débloquez des statuts.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090B10",
+  "theme_color": "#090B10",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "192x192 512x512 any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

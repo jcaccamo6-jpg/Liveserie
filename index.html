@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#090B10">
+    <meta name="description" content="Suivez vos séries, notez votre épisode en cours et débloquez des statuts.">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Suivi Séries">
+    <title>Suivi Séries — Votre vidéothèque</title>
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" type="image/svg+xml" href="./icon.svg">
+    <link rel="apple-touch-icon" href="./icon.svg">
+    <script>
+        if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(() => {});
+            });
+        }
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'], display: ['Plus Jakarta Sans', 'sans-serif'] },
+                    colors: { cinema: { 950: '#090B10', 900: '#10131C', 850: '#161A26', 800: '#1E2333', 700: '#2A3147' } }
+                }
+            }
+        }
+    </script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        body { background-color: #090B10; color: #F4F4F6; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+        h1, h2, h3, .font-display { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 16px); }
+        .safe-top { padding-top: env(safe-area-inset-top, 14px); }
+        .glass-card { background: rgba(22, 26, 38, 0.65); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.06); }
+        .glass-pill { background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.08); }
+        .glass-nav { background: rgba(13, 16, 25, 0.82); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 20px 40px rgba(0, 0, 0, 0.75), inset 0 1px 0 0 rgba(255, 255, 255, 0.08); }
+        .btn-cinema { background: linear-gradient(135deg, var(--accent-start, #6366F1) 0%, var(--accent-end, #A855F7) 100%); box-shadow: 0 8px 24px -4px var(--accent-glow, rgba(124, 58, 237, 0.45)), inset 0 1px 0 0 rgba(255, 255, 255, 0.25); }
+        .btn-cinema:hover { filter: brightness(1.08); }
+        .nav-active-icon { color: var(--accent-text, #818CF8) !important; }
+        .ambient-orb { position: fixed; border-radius: 9999px; filter: blur(90px); pointer-events: none; z-index: 0; }
+        @keyframes popCheck { 0% { transform: scale(0.7); } 50% { transform: scale(1.2); } 100% { transform: scale(1); } }
+        .animate-pop { animation: popCheck 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-500 selection:text-white relative overflow-x-hidden">
+    <div class="ambient-orb w-80 h-80 bg-indigo-600/15 -top-24 -left-24"></div>
+    <div class="ambient-orb w-96 h-96 bg-purple-600/10 top-1/3 -right-32"></div>
+    <div id="toast-container" class="fixed top-5 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
+    <div id="confirm-modal" class="fixed inset-0 z-[90] bg-black/80 backdrop-blur-md hidden items-center justify-center p-4">
+        <div class="glass-card rounded-3xl max-w-sm w-full p-6 transform transition-all">
+            <div class="flex items-center gap-3 text-rose-400 mb-3">
+                <div class="w-10 h-10 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center"><i class="ph-fill ph-warning-circle text-xl"></i></div>
+                <h3 id="confirm-title" class="text-lg font-bold text-white">Confirmation</h3>
+            </div>
+            <p id="confirm-message" class="text-sm text-zinc-400 mb-6 leading-relaxed">Êtes-vous sûr ?</p>
+            <div class="flex gap-3 justify-end">
+                <button id="confirm-cancel-btn" class="px-4 py-2.5 rounded-xl text-sm font-medium bg-white/5 hover:bg-white/10 text-zinc-300 transition">Annuler</button>
+                <button id="confirm-ok-btn" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-rose-600 text-white hover:bg-rose-500 transition shadow-lg shadow-rose-600/25">Confirmer</button>
+            </div>
+        </div>
+    </div>
+    <div id="rankup-modal" class="fixed inset-0 z-[95] bg-black/85 backdrop-blur-lg hidden items-center justify-center p-4">
+        <div class="glass-card rounded-[32px] max-w-sm w-full p-7 text-center relative overflow-hidden border border-amber-400/30 shadow-2xl">
+            <div class="absolute -top-20 left-1/2 -translate-x-1/2 w-56 h-56 bg-amber-500/25 blur-3xl rounded-full pointer-events-none"></div>
+            <div class="relative">
+                <span class="inline-block px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[10px] font-extrabold uppercase tracking-widest mb-4">Nouveau Statut Débloqué !</span>
+                <div id="rankup-icon-box" class="w-20 h-20 rounded-3xl mx-auto mb-4 flex items-center justify-center text-4xl shadow-2xl animate-pop"><i class="ph-fill ph-crown"></i></div>
+                <h3 id="rankup-title" class="text-2xl font-extrabold text-white tracking-tight">Binge-Watcher Confirmé</h3>
+                <p id="rankup-points" class="text-xs font-bold text-indigo-300 mt-1">700 points atteints</p>
+                <p class="text-xs text-zinc-400 mt-3 leading-relaxed">Votre assiduité devant l'écran paie ! Continuez à valider vos épisodes pour atteindre le sommet.</p>
+                <button id="rankup-close-btn" class="mt-6 w-full py-3.5 rounded-2xl btn-cinema text-white font-bold text-sm transition shadow-lg">Continuer l'aventure</button>
+            </div>
+        </div>
+    </div>
+    <div id="splash-screen" class="fixed inset-0 z-[80] bg-cinema-950 flex flex-col items-center justify-center p-6">
+        <div class="relative"><div class="absolute inset-0 bg-indigo-500/30 blur-2xl rounded-full"></div><div class="relative w-18 h-18 p-4 rounded-3xl btn-cinema flex items-center justify-center mb-5 animate-pulse"><i class="ph-fill ph-film-slate text-4xl text-white"></i></div></div>
+        <h1 class="text-2xl font-extrabold tracking-tight text-white">Suivi Séries</h1>
+        <p class="text-xs text-zinc-400 mt-1.5 tracking-wide">Chargement de votre salle privée...</p>
+    </div>
+    <div id="auth-screen" class="hidden relative z-10 min-h-screen flex-col justify-center px-5 py-10 max-w-md mx-auto w-full">
+        <div class="text-center mb-8">
+            <div class="relative inline-flex mb-4"><div class="absolute inset-0 bg-purple-500/40 blur-xl rounded-full"></div><div class="relative w-16 h-16 rounded-2xl btn-cinema flex items-center justify-center"><i class="ph-fill ph-film-slate text-3xl text-white"></i></div></div>
+            <h1 class="text-3xl font-extrabold tracking-tight text-white">Suivi Séries</h1>
+            <p class="text-sm text-zinc-400 mt-1.5">Votre vidéothèque personnelle, élégante et synchronisée.</p>
+        </div>
+        <div class="glass-card rounded-3xl p-6">
+            <div class="grid grid-cols-2 gap-1.5 p-1 bg-cinema-950/80 rounded-2xl mb-6 border border-white/5">
+                <button id="tab-login" class="py-2.5 text-xs font-bold rounded-xl btn-cinema text-white transition">Connexion</button>
+                <button id="tab-register" class="py-2.5 text-xs font-bold rounded-xl text-zinc-400 hover:text-white transition">Créer un compte</button>
+            </div>
+            <form id="auth-form" class="space-y-4">
+                <div><label class="block text-xs font-medium text-zinc-300 mb-1.5">Adresse e-mail</label><div class="relative"><i class="ph ph-envelope-simple absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 text-lg"></i><input type="email" id="auth-email" required placeholder="vous@exemple.com" class="w-full bg-cinema-950/90 border border-white/10 rounded-xl py-3 pl-10 pr-4 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-indigo-500 transition"></div></div>
+                <div><label class="block text-xs font-medium text-zinc-300 mb-1.5">Mot de passe</label><div class="relative"><i class="ph ph-lock-key absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500 text-lg"></i><input type="password" id="auth-password" required minlength="6" placeholder="6 caractères minimum" class="w-full bg-cinema-950/90 border border-white/10 rounded-xl py-3 pl-10 pr-4 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-indigo-500 transition"></div></div>
+                <button type="submit" id="auth-submit-btn" class="w-full py-3.5 rounded-xl btn-cinema active:scale-[0.99] text-white font-bold text-sm transition flex items-center justify-center gap-2 mt-2"><span>Se connecter</span><i class="ph-bold ph-arrow-right"></i></button>
+            </form>
+            <div class="relative my-6"><div class="absolute inset-0 flex items-center"><div class="w-full border-t border-white/10"></div></div><div class="relative flex justify-center text-xs"><span class="px-3 bg-[#131722] text-zinc-500 rounded-full">ou continuer avec</span></div></div>
+            <div class="grid grid-cols-2 gap-3">
+                <button type="button" id="google-auth-btn" class="py-3 px-3 rounded-xl glass-pill hover:bg-white/10 text-xs font-semibold text-zinc-200 transition flex items-center justify-center gap-2"><i class="ph-bold ph-google-logo text-base text-rose-400"></i><span>Google</span></button>
+                <button type="button" id="guest-auth-btn" class="py-3 px-3 rounded-xl glass-pill hover:bg-white/10 text-xs font-semibold text-zinc-200 transition flex items-center justify-center gap-2"><i class="ph-bold ph-user text-base text-indigo-400"></i><span>Mode Invité</span></button>
+            </div>
+        </div>
+    </div>
+    <div id="app-shell" class="hidden relative z-10 flex-col min-h-screen max-w-md mx-auto w-full pb-36">
+        <header class="safe-top px-5 pt-4 pb-3 flex items-center justify-between gap-3 sticky top-0 z-30 bg-cinema-950/80 backdrop-blur-xl border-b border-white/5">
+            <div class="min-w-0"><p id="greeting-text" class="text-[11px] font-medium text-zinc-400">Bonjour,</p><h2 id="header-user-name" class="text-base font-extrabold text-white truncate">Cinéphile</h2></div>
+            <button onclick="switchTab('profile')" class="glass-pill rounded-full py-1.5 pl-2 pr-3 flex items-center gap-2 hover:bg-white/10 transition shrink-0">
+                <div id="header-rank-icon" class="w-6 h-6 rounded-full bg-zinc-700/70 text-zinc-200 flex items-center justify-center text-xs shrink-0"><i class="ph-fill ph-popcorn"></i></div>
+                <div class="text-left leading-tight"><span id="header-rank-title" class="block text-[10px] font-extrabold text-white">Spectateur Curieux</span><span id="header-rank-points" class="block text-[9px] font-bold text-amber-400">0 pts</span></div>
+            </button>
+        </header>
+        <main id="view-watching" class="px-5 pt-4 space-y-5 flex-1">
+            <div class="grid grid-cols-3 gap-2.5">
+                <div class="glass-card rounded-2xl p-3 text-center"><span id="stat-watching" class="block text-lg font-extrabold text-white">0</span><span class="text-[10px] font-medium text-zinc-400">En cours</span></div>
+                <div class="glass-card rounded-2xl p-3 text-center"><span id="stat-episodes" class="block text-lg font-extrabold text-indigo-400 nav-active-icon">0</span><span class="text-[10px] font-medium text-zinc-400">Épisodes vus</span></div>
+                <div class="glass-card rounded-2xl p-3 text-center"><span id="stat-completed" class="block text-lg font-extrabold text-emerald-400">0</span><span class="text-[10px] font-medium text-zinc-400">Terminées</span></div>
+            </div>
+            <section id="hero-resume-container" class="hidden space-y-2.5"><div class="flex items-center justify-between"><h3 class="text-xs font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5"><i class="ph-fill ph-play-circle text-indigo-400 text-base nav-active-icon"></i> À reprendre maintenant</h3></div><div id="hero-resume-card"></div></section>
+            <section class="space-y-2.5"><h3 id="watching-section-title" class="text-xs font-bold uppercase tracking-wider text-zinc-400">Vos séries en cours</h3><div id="watching-list" class="space-y-3"></div></section>
+        </main>
+        <main id="view-library" class="hidden px-5 pt-4 space-y-4 flex-1">
+            <div class="flex items-center justify-between"><h2 class="text-xl font-extrabold text-white">Ma Vidéothèque</h2><span id="library-total-badge" class="px-2.5 py-1 rounded-full glass-pill text-xs font-bold text-zinc-300">0 série</span></div>
+            <div class="relative"><i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 text-base"></i><input type="text" id="library-search-input" placeholder="Filtrer dans ma liste..." class="w-full bg-cinema-900/90 border border-white/10 rounded-2xl py-2.5 pl-10 pr-4 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500 transition"></div>
+            <div id="library-filters" class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                <button data-filter="all" class="filter-pill active px-4 py-2 rounded-full text-xs font-bold btn-cinema text-white whitespace-nowrap transition">Toutes</button>
+                <button data-filter="En cours" class="filter-pill px-4 py-2 rounded-full text-xs font-semibold glass-pill text-zinc-300 hover:text-white whitespace-nowrap transition">En cours</button>
+                <button data-filter="À voir" class="filter-pill px-4 py-2 rounded-full text-xs font-semibold glass-pill text-zinc-300 hover:text-white whitespace-nowrap transition">À voir</button>
+                <button data-filter="En pause" class="filter-pill px-4 py-2 rounded-full text-xs font-semibold glass-pill text-zinc-300 hover:text-white whitespace-nowrap transition">En pause</button>
+                <button data-filter="Terminée" class="filter-pill px-4 py-2 rounded-full text-xs font-semibold glass-pill text-zinc-300 hover:text-white whitespace-nowrap transition">Terminées</button>
+            </div>
+            <div id="library-list"></div>
+        </main>
+        <main id="view-add" class="hidden px-5 pt-4 space-y-4 flex-1">
+            <div><h2 class="text-xl font-extrabold text-white">Ajouter une série</h2><p class="text-xs text-zinc-400 mt-0.5">Recherchez dans le catalogue ou saisissez manuellement.</p></div>
+            <div class="grid grid-cols-2 gap-1.5 p-1 bg-cinema-900 rounded-2xl border border-white/5">
+                <button id="mode-auto-btn" class="py-2.5 px-3 rounded-xl text-xs font-bold btn-cinema text-white transition flex items-center justify-center gap-1.5"><i class="ph-bold ph-magnifying-glass"></i> Recherche Auto</button>
+                <button id="mode-manual-btn" class="py-2.5 px-3 rounded-xl text-xs font-bold text-zinc-400 hover:text-white transition flex items-center justify-center gap-1.5"><i class="ph-bold ph-pencil-simple"></i> Ajout Manuel</button>
+            </div>
+            <div id="add-auto-section" class="space-y-4">
+                <div class="relative"><i class="ph ph-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 text-lg"></i><input type="text" id="tvmaze-search-input" placeholder="Ex: Severance, Stranger Things, The Bear..." class="w-full bg-cinema-900 border border-white/10 rounded-2xl py-3.5 pl-11 pr-10 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500 transition"><button id="clear-search-btn" class="hidden absolute right-3 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-white/10 text-zinc-300 flex items-center justify-center"><i class="ph-bold ph-x text-xs"></i></button></div>
+                <div id="search-status" class="glass-card rounded-3xl p-6 text-center text-xs text-zinc-400 space-y-1.5"><div class="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center mx-auto mb-2"><i class="ph-duotone ph-film-strip text-2xl"></i></div><p class="font-semibold text-zinc-200 text-sm">Recherche instantanée</p><p class="leading-relaxed">Tapez le titre d'une série pour importer automatiquement son affiche HD, ses notes, ses saisons et tous ses épisodes.</p></div>
+                <div id="search-results" class="space-y-3"></div>
+            </div>
+            <div id="add-manual-section" class="hidden">
+                <form id="manual-add-form" class="glass-card rounded-3xl p-5 space-y-4">
+                    <div><label class="block text-xs font-semibold text-zinc-300 mb-1.5">Titre de la série *</label><input type="text" id="manual-title" required placeholder="Nom de la série" class="w-full bg-cinema-950 border border-white/10 rounded-xl py-3 px-3.5 text-sm text-white placeholder-zinc-600 focus:outline-none focus:border-indigo-500"></div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="block text-xs font-semibold text-zinc-300 mb-1.5">Saison actuelle</label><input type="number" id="manual-season" min="1" value="1" required class="w-full bg-cinema-950 border border-white/10 rounded-xl py-2.5 px-3.5 text-sm text-white focus:outline-none focus:border-indigo-500"></div>
+                        <div><label class="block text-xs font-semibold text-zinc-300 mb-1.5">Prochain épisode</label><input type="number" id="manual-episode" min="1" value="1" required class="w-full bg-cinema-950 border border-white/10 rounded-xl py-2.5 px-3.5 text-sm text-white focus:outline-none focus:border-indigo-500"></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div><label class="block text-xs font-semibold text-zinc-300 mb-1.5">Plateforme</label><select id="manual-platform" class="w-full bg-cinema-950 border border-white/10 rounded-xl py-2.5 px-3 text-xs font-semibold text-white focus:outline-none focus:border-indigo-500"><option value="Netflix">Netflix</option><option value="Prime Video">Prime Video</option><option value="Disney+">Disney+</option><option value="Apple TV+">Apple TV+</option><option value="Canal+">Canal+</option><option value="Max">Max</option><option value="Fichiers locaux">Fichiers locaux</option><option value="Autre">Autre</option></select></div>
+                        <div><label class="block text-xs font-semibold text-zinc-300 mb-1.5">Visionnage</label><select id="manual-mode" class="w-full bg-cinema-950 border border-white/10 rounded-xl py-2.5 px-3 text-xs font-semibold text-white focus:outline-none focus:border-indigo-500"><option value="Solo">Solo</option><option value="À deux">À deux</option><option value="En famille">En famille</option></select></div>
+                    </div>
+                    <div><label class="block text-xs font-semibold text-zinc-300 mb-1.5">Mémo personnel (optionnel)</label><textarea id="manual-notes" rows="2" placeholder="Où en étiez-vous dans l'histoire ?" class="w-full bg-cinema-950 border border-white/10 rounded-xl p-3 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-indigo-500"></textarea></div>
+                    <button type="submit" class="w-full py-3.5 rounded-xl btn-cinema text-white font-bold text-sm transition flex items-center justify-center gap-2"><i class="ph-bold ph-plus-circle text-lg"></i><span>Ajouter à ma liste</span></button>
+                </form>
+            </div>
+        </main>
+        <main id="view-discover" class="hidden px-5 pt-4 space-y-4 flex-1">
+            <div class="flex items-center justify-between gap-2">
+                <div><h2 class="text-xl font-extrabold text-white flex items-center gap-2"><i class="ph-fill ph-sparkle text-amber-400"></i> Pour vous</h2><p id="discover-subtitle" class="text-xs text-zinc-400 mt-0.5">Recommandations basées sur vos séries.</p></div>
+                <button type="button" onclick="loadPersonalizedRecommendations(true)" class="px-3 py-2 rounded-xl glass-pill hover:bg-white/10 text-xs font-bold text-zinc-200 flex items-center gap-1.5 transition shrink-0"><i class="ph-bold ph-arrows-clockwise"></i> Actualiser</button>
+            </div>
+            <div id="discover-genres-bar" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+            <div id="discover-list" class="space-y-3"></div>
+        </main>
+        <main id="view-profile" class="hidden px-5 pt-4 space-y-4 flex-1">
+            <div class="glass-card rounded-3xl p-5 flex items-center gap-4">
+                <div id="profile-avatar-large" class="w-16 h-16 rounded-2xl btn-cinema flex items-center justify-center text-2xl font-extrabold text-white shrink-0 shadow-lg">C</div>
+                <div class="min-w-0 flex-1"><span id="profile-account-type" class="inline-block px-2.5 py-0.5 rounded-full bg-white/10 text-[10px] font-bold text-indigo-300 mb-1">Compte Actif</span><h2 id="profile-name" class="text-lg font-extrabold text-white truncate">Cinéphile</h2><p id="profile-email" class="text-xs text-zinc-400 truncate">utilisateur@exemple.com</p></div>
+            </div>
+            <div class="glass-card rounded-3xl p-5 space-y-3">
+                <div class="flex items-center justify-between"><h3 class="text-xs font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-2"><i class="ph-fill ph-palette text-indigo-400 text-base nav-active-icon"></i> Couleur des menus & accents</h3><span id="current-theme-label" class="text-[11px] font-bold text-zinc-300">Indigo Cinéma</span></div>
+                <div id="theme-color-picker" class="grid grid-cols-6 gap-2.5 pt-1"></div>
+            </div>
+            <div id="install-app-card" class="glass-card rounded-3xl p-5 space-y-3 border border-white/10">
+                <div class="flex items-center gap-3 min-w-0"><div class="w-11 h-11 rounded-2xl btn-cinema flex items-center justify-center text-white text-xl shrink-0 shadow-md"><i class="ph-fill ph-device-mobile-camera"></i></div><div class="min-w-0"><h3 class="text-sm font-extrabold text-white truncate">Icône sur l'écran d'accueil</h3><p id="install-app-subtitle" class="text-[11px] text-zinc-400 leading-snug">Ouvrez Suivi Séries comme une vraie application.</p></div></div>
+                <button type="button" id="install-home-btn" class="w-full py-3 px-4 rounded-2xl btn-cinema active:scale-[0.99] text-white font-bold text-xs transition flex items-center justify-center gap-2"><i class="ph-bold ph-plus-square text-base"></i><span>Mettre sur l'écran d'accueil</span></button>
+            </div>
+            <div class="glass-card rounded-3xl p-5 space-y-3 border border-white/10">
+                <div class="flex items-center gap-3 min-w-0"><div class="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-300 text-xl shrink-0"><i class="ph-fill ph-share-network"></i></div><div class="min-w-0"><h3 class="text-sm font-extrabold text-white truncate">Partager l'application</h3><p class="text-[11px] text-zinc-400 leading-snug">Invitez vos proches à suivre leurs séries gratuitement.</p></div></div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button type="button" id="share-app-btn" class="py-3 px-3 rounded-2xl btn-cinema active:scale-[0.98] text-white font-bold text-xs transition flex items-center justify-center gap-1.5"><i class="ph-bold ph-paper-plane-tilt text-base"></i><span>Envoyer le lien</span></button>
+                    <button type="button" id="copy-link-btn" class="py-3 px-3 rounded-2xl glass-pill hover:bg-white/10 active:scale-[0.98] text-zinc-200 font-bold text-xs transition flex items-center justify-center gap-1.5"><i class="ph-bold ph-copy text-base"></i><span>Copier le lien</span></button>
+                </div>
+            </div>
+            <div id="local-backup-card" class="hidden glass-card rounded-3xl p-4 space-y-3 border border-indigo-500/20">
+                <div class="flex items-center gap-2"><i class="ph-fill ph-device-mobile text-indigo-400 text-lg"></i><div><h4 class="text-xs font-bold text-white">Mode Téléphone Autonome</h4><p class="text-[10px] text-zinc-400">Sauvegardé directement dans ce navigateur</p></div></div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" id="export-data-btn" class="py-2 px-3 rounded-xl glass-pill hover:bg-white/10 text-xs font-semibold text-zinc-200 flex items-center justify-center gap-1.5 transition"><i class="ph-bold ph-export"></i> Sauvegarder (.json)</button>
+                    <label class="py-2 px-3 rounded-xl glass-pill hover:bg-white/10 text-xs font-semibold text-zinc-200 flex items-center justify-center gap-1.5 transition cursor-pointer"><i class="ph-bold ph-download-simple"></i> Restaurer<input type="file" id="import-data-input" accept=".json" class="hidden"></label>
+                </div>
+            </div>
+            <div class="glass-card rounded-3xl p-5 space-y-4 relative overflow-hidden">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3.5 min-w-0"><div id="prof-rank-badge" class="w-14 h-14 rounded-2xl flex items-center justify-center text-2xl shrink-0 border border-white/15"><i class="ph-fill ph-popcorn"></i></div><div class="min-w-0"><span class="text-[10px] font-bold uppercase tracking-widest text-zinc-400">Statut actuel</span><h3 id="prof-rank-name" class="text-lg font-extrabold text-white truncate">Spectateur Curieux</h3><p id="prof-rank-next-label" class="text-xs text-indigo-300 font-medium mt-0.5">Encore 100 pts</p></div></div>
+                    <div class="text-right shrink-0"><span id="prof-total-points" class="block text-2xl font-extrabold text-amber-400 leading-none">0</span><span class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Points</span></div>
+                </div>
+                <div><div class="w-full h-2.5 bg-cinema-950 rounded-full overflow-hidden p-0.5 border border-white/5"><div id="prof-rank-bar" class="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-amber-400 rounded-full transition-all duration-500" style="width: 0%"></div></div></div>
+                <div class="grid grid-cols-3 gap-2 pt-1">
+                    <div class="bg-cinema-950/80 border border-white/5 rounded-2xl p-2.5 text-center"><span id="pts-breakdown-eps" class="block text-sm font-extrabold text-white">0 pts</span><span id="pts-count-eps" class="block text-[10px] text-zinc-400 mt-0.5">0 ép. × 5</span></div>
+                    <div class="bg-cinema-950/80 border border-white/5 rounded-2xl p-2.5 text-center"><span id="pts-breakdown-seasons" class="block text-sm font-extrabold text-indigo-300">0 pts</span><span id="pts-count-seasons" class="block text-[10px] text-zinc-400 mt-0.5">0 sais. × 15</span></div>
+                    <div class="bg-cinema-950/80 border border-white/5 rounded-2xl p-2.5 text-center"><span id="pts-breakdown-shows" class="block text-sm font-extrabold text-amber-300">0 pts</span><span id="pts-count-shows" class="block text-[10px] text-zinc-400 mt-0.5">0 sér. × 50</span></div>
+                </div>
+            </div>
+            <div class="glass-card rounded-3xl p-5 space-y-3"><h3 class="text-xs font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-2"><i class="ph-fill ph-medal text-amber-400 text-base"></i> Échelle des Statuts</h3><div id="ranks-ladder-list" class="space-y-2"></div></div>
+            <div class="glass-card rounded-3xl p-5 space-y-4">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-2"><i class="ph-fill ph-chart-bar text-indigo-400 text-base"></i> Bilan de visionnage</h3>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-cinema-950/70 border border-white/5 rounded-2xl p-3.5"><span id="prof-stat-total" class="text-2xl font-extrabold text-white">0</span><p class="text-xs text-zinc-400 mt-0.5">Séries enregistrées</p></div>
+                    <div class="bg-cinema-950/70 border border-white/5 rounded-2xl p-3.5"><span id="prof-stat-eps" class="text-2xl font-extrabold text-indigo-400">0</span><p class="text-xs text-zinc-400 mt-0.5">Épisodes visionnés</p></div>
+                    <div class="bg-cinema-950/70 border border-white/5 rounded-2xl p-3.5"><span id="prof-stat-watchlist" class="text-2xl font-extrabold text-amber-400">0</span><p class="text-xs text-zinc-400 mt-0.5">Dans la liste À voir</p></div>
+                    <div class="bg-cinema-950/70 border border-white/5 rounded-2xl p-3.5"><span id="prof-stat-completed" class="text-2xl font-extrabold text-emerald-400">0</span><p class="text-xs text-zinc-400 mt-0.5">Séries terminées</p></div>
+                </div>
+            </div>
+            <button id="logout-btn" class="w-full py-3.5 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-300 font-bold text-sm transition flex items-center justify-center gap-2"><i class="ph-bold ph-sign-out text-lg"></i><span>Se déconnecter</span></button>
+        </main>
+    </div>
+    <div id="install-guide-modal" class="fixed inset-0 z-[92] bg-black/85 backdrop-blur-md hidden items-center justify-center p-4">
+        <div class="glass-card rounded-[32px] max-w-sm w-full p-6 space-y-4 border border-white/15 shadow-2xl">
+            <div class="flex items-center justify-between"><div class="flex items-center gap-2.5"><div class="w-10 h-10 rounded-2xl btn-cinema flex items-center justify-center text-white text-lg"><i class="ph-fill ph-device-mobile"></i></div><h3 class="text-base font-extrabold text-white">Ajouter à l'écran d'accueil</h3></div><button type="button" id="close-install-guide-btn" class="w-8 h-8 rounded-full bg-white/10 text-zinc-300 flex items-center justify-center"><i class="ph-bold ph-x text-xs"></i></button></div>
+            <div id="install-guide-steps" class="space-y-2.5 text-xs text-zinc-300 leading-relaxed"></div>
+            <button type="button" id="ok-install-guide-btn" class="w-full py-3 rounded-2xl btn-cinema text-white font-bold text-xs transition">J'ai compris</button>
+        </div>
+    </div>
+    <nav id="bottom-nav" class="hidden fixed bottom-6 left-4 right-4 z-40 max-w-md mx-auto">
+        <div class="glass-nav rounded-3xl grid grid-cols-5 h-16 px-1.5">
+            <button onclick="switchTab('watching')" id="nav-watching" class="nav-item active flex flex-col items-center justify-center gap-1 text-white transition relative"><i class="ph-fill ph-play-circle text-xl nav-active-icon"></i><span class="text-[9px] font-bold">En cours</span></button>
+            <button onclick="switchTab('library')" id="nav-library" class="nav-item flex flex-col items-center justify-center gap-1 text-zinc-500 hover:text-zinc-300 transition"><i class="ph ph-squares-four text-xl"></i><span class="text-[9px] font-medium">Ma Liste</span></button>
+            <button onclick="switchTab('discover')" id="nav-discover" class="nav-item flex flex-col items-center justify-center gap-1 text-zinc-500 hover:text-zinc-300 transition"><i class="ph ph-sparkle text-xl"></i><span class="text-[9px] font-medium">Pour vous</span></button>
+            <button onclick="switchTab('add')" id="nav-add" class="nav-item flex flex-col items-center justify-center gap-1 text-zinc-500 hover:text-zinc-300 transition"><i class="ph ph-plus-circle text-xl"></i><span class="text-[9px] font-medium">Ajouter</span></button>
+            <button onclick="switchTab('profile')" id="nav-profile" class="nav-item flex flex-col items-center justify-center gap-1 text-zinc-500 hover:text-zinc-300 transition"><i class="ph ph-user-circle text-xl"></i><span class="text-[9px] font-medium">Profil</span></button>
+        </div>
+    </nav>
+    <div id="detail-modal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md hidden flex-col justify-end sm:justify-center sm:p-4">
+        <div class="bg-cinema-900 border-t sm:border border-white/10 rounded-t-[32px] sm:rounded-[32px] w-full max-w-xl mx-auto max-h-[93vh] flex flex-col overflow-hidden shadow-2xl">
+            <div class="relative h-48 bg-cinema-950 shrink-0 overflow-hidden">
+                <img id="detail-banner" src="" alt="" class="w-full h-full object-cover opacity-45 blur-md scale-110">
+                <div class="absolute inset-0 bg-gradient-to-t from-cinema-900 via-cinema-900/50 to-black/30"></div>
+                <button id="close-detail-btn" class="absolute top-3.5 right-4 z-10 w-9 h-9 rounded-full bg-black/50 backdrop-blur-md border border-white/10 text-white flex items-center justify-center hover:bg-black/80 transition"><i class="ph-bold ph-x text-base"></i></button>
+                <div class="absolute bottom-3 left-5 right-5 flex items-end gap-4">
+                    <img id="detail-poster" src="" alt="Affiche" class="w-[84px] h-[124px] object-cover rounded-2xl shadow-2xl border border-white/15 bg-cinema-800 shrink-0">
+                    <div class="flex-1 min-w-0 pb-1">
+                        <div class="flex items-center gap-2 mb-1.5"><span id="detail-network" class="px-2.5 py-0.5 rounded-full bg-white/10 backdrop-blur-md text-zinc-200 text-[10px] font-bold uppercase tracking-wider">Série TV</span><span id="detail-rating-badge" class="hidden px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold flex items-center gap-1"><i class="ph-fill ph-star"></i> <span id="detail-rating-val">8.5</span></span></div>
+                        <h2 id="detail-title" class="text-xl font-extrabold text-white truncate leading-tight">Titre</h2>
+                        <p id="detail-meta" class="text-xs text-zinc-300/80 mt-0.5">Saisons • Épisodes</p>
+                    </div>
+                </div>
+            </div>
+            <div class="flex-1 overflow-y-auto p-5 space-y-5 no-scrollbar">
+                <div class="glass-card rounded-2xl p-4 relative overflow-hidden">
+                    <div class="flex items-center justify-between mb-1.5"><span class="text-[10px] font-bold uppercase tracking-widest text-indigo-300">Prochain épisode</span><span id="detail-progress-pct" class="text-xs font-extrabold text-indigo-300">0%</span></div>
+                    <div class="flex items-center justify-between gap-3"><div class="min-w-0"><div id="detail-current-ep-code" class="text-xl font-extrabold text-white">S01 • E01</div><div id="detail-current-ep-title" class="text-xs text-zinc-300 truncate mt-0.5">Épisode 1</div></div><button id="detail-next-ep-btn" class="shrink-0 px-4 py-3 rounded-xl btn-cinema active:scale-95 text-white font-bold text-xs transition flex items-center gap-1.5"><i class="ph-bold ph-check"></i><span>Vu (+1 ép.)</span></button></div>
+                    <div class="w-full h-1.5 bg-cinema-950 rounded-full overflow-hidden mt-3.5"><div id="detail-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full transition-all duration-300" style="width: 0%"></div></div>
+                </div>
+                <div id="detail-recap-box" class="hidden bg-indigo-500/[0.08] border border-indigo-400/25 rounded-2xl p-4 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2"><span class="text-xs font-extrabold text-indigo-300 flex items-center gap-1.5"><i class="ph-fill ph-clock-counter-clockwise text-base"></i> Précédemment dans la série</span><div class="flex items-center gap-1 bg-cinema-950/70 p-0.5 rounded-lg border border-white/10"><button type="button" id="recap-tab-ep" onclick="switchRecapMode('episode')" class="px-2 py-1 rounded-md text-[10px] font-bold btn-cinema text-white transition">Ép. précédent</button><button type="button" id="recap-tab-season" onclick="switchRecapMode('season')" class="px-2 py-1 rounded-md text-[10px] font-bold text-zinc-400 hover:text-white transition">Saison préc.</button></div></div>
+                    <div id="detail-recap-heading" class="text-[11px] font-bold text-white"></div>
+                    <p id="detail-recap-text" class="text-xs text-zinc-300 leading-relaxed"></p>
+                </div>
+                <div class="grid grid-cols-3 gap-2.5">
+                    <div><label class="block text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Statut</label><select id="detail-status" class="w-full bg-cinema-950 border border-white/10 rounded-xl px-2.5 py-2.5 text-xs font-semibold text-white"><option value="En cours">En cours</option><option value="À voir">À voir</option><option value="En pause">En pause</option><option value="Terminée">Terminée</option></select></div>
+                    <div><label class="block text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Plateforme</label><select id="detail-platform" class="w-full bg-cinema-950 border border-white/10 rounded-xl px-2.5 py-2.5 text-xs font-semibold text-white"><option value="Netflix">Netflix</option><option value="Prime Video">Prime Video</option><option value="Disney+">Disney+</option><option value="Apple TV+">Apple TV+</option><option value="Canal+">Canal+</option><option value="Max">Max</option><option value="Fichiers locaux">Fichiers locaux</option><option value="Autre">Autre</option></select></div>
+                    <div><label class="block text-[10px] font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Mode</label><select id="detail-mode" class="w-full bg-cinema-950 border border-white/10 rounded-xl px-2.5 py-2.5 text-xs font-semibold text-white"><option value="Solo">Solo</option><option value="À deux">À deux</option><option value="En famille">En famille</option></select></div>
+                </div>
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between"><span class="text-xs font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-1.5"><i class="ph-fill ph-list-checks text-indigo-400 text-base"></i> Saisons & Épisodes</span><span class="text-[10px] text-zinc-400">Touchez un épisode</span></div>
+                    <div id="detail-season-pills" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+                    <div id="detail-episodes-checklist" class="max-h-56 overflow-y-auto space-y-1.5 pr-1 no-scrollbar"></div>
+                </div>
+                <div class="bg-amber-500/[0.06] border border-amber-500/20 rounded-2xl p-3.5 space-y-2">
+                    <div class="flex items-center justify-between"><label class="text-xs font-bold text-amber-300 flex items-center gap-1.5"><i class="ph-fill ph-notebook text-base"></i> Carnet de notes</label><span id="notes-save-indicator" class="text-[10px] font-semibold text-emerald-400 opacity-0 transition-opacity">Enregistré ✓</span></div>
+                    <textarea id="detail-notes" rows="3" placeholder="Notez un rebondissement ou le minutage exact..." class="w-full bg-cinema-950/70 border border-amber-500/15 rounded-xl p-3 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none"></textarea>
+                </div>
+                <div id="detail-summary-box" class="hidden space-y-1.5"><h4 class="text-xs font-bold uppercase tracking-wider text-zinc-400">Synopsis</h4><p id="detail-summary" class="text-xs text-zinc-400 leading-relaxed"></p></div>
+                <div class="pt-3 pb-4 border-t border-white/10 flex justify-between items-center">
+                    <button id="delete-show-btn" class="text-xs font-semibold text-rose-400 hover:text-rose-300 flex items-center gap-1.5 py-2 transition"><i class="ph ph-trash text-base"></i> Supprimer la série</button>
+                    <button id="save-close-detail-btn" class="px-5 py-2.5 rounded-xl glass-pill hover:bg-white/10 text-white text-xs font-bold transition">Terminer</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script type="module">
+        let currentUser = null, userShows = [], activeTab = 'watching', authMode = 'login', activeLibraryFilter = 'all', librarySearchQuery = '', selectedShowId = null, viewedDetailSeason = 1, activeRecapMode = 'episode', notesDebounceTimer = null, hasInitialDataLoaded = false, previousRankId = null;
+        const THEME_PRESETS = [
+            { id: 'indigo', name: 'Indigo Cinéma', start: '#6366F1', end: '#A855F7', text: '#818CF8', glow: 'rgba(124, 58, 237, 0.45)' },
+            { id: 'emerald', name: 'Émeraude', start: '#10B981', end: '#0D9488', text: '#34D399', glow: 'rgba(16, 185, 129, 0.45)' },
+            { id: 'ruby', name: 'Rubis', start: '#F43F5E', end: '#E11D48', text: '#FB7185', glow: 'rgba(244, 63, 94, 0.45)' },
+            { id: 'amber', name: 'Ambre Solaire', start: '#F59E0B', end: '#EA580C', text: '#FBBF24', glow: 'rgba(245, 158, 11, 0.45)' },
+            { id: 'cyan', name: 'Cyan Océan', start: '#06B6D4', end: '#2563EB', text: '#22D3EE', glow: 'rgba(6, 182, 212, 0.45)' },
+            { id: 'pink', name: 'Rose Néon', start: '#EC4899', end: '#9333EA', text: '#F472B6', glow: 'rgba(236, 72, 153, 0.45)' }
+        ];
+        const THEME_STORAGE_KEY = 'suivi_series_theme_v1';
+        function applyAccentTheme(themeId, notify = false) {
+            const theme = THEME_PRESETS.find(t => t.id === themeId) || THEME_PRESETS[0];
+            document.documentElement.style.setProperty('--accent-start', theme.start);
+            document.documentElement.style.setProperty('--accent-end', theme.end);
+            document.documentElement.style.setProperty('--accent-text', theme.text);
+            document.documentElement.style.setProperty('--accent-glow', theme.glow);
+            localStorage.setItem(THEME_STORAGE_KEY, theme.id);
+            const labelEl = document.getElementById('current-theme-label');
+            if (labelEl) labelEl.textContent = theme.name;
+            const container = document.getElementById('theme-color-picker');
+            if (container) container.innerHTML = THEME_PRESETS.map(t => '<button type="button" onclick="selectAccentTheme(\'' + t.id + '\')" style="background: linear-gradient(135deg, ' + t.start + ', ' + t.end + ');" class="aspect-square rounded-2xl flex items-center justify-center transition transform active:scale-90 ' + (t.id === theme.id ? 'ring-2 ring-white ring-offset-2 ring-offset-cinema-900 scale-105 shadow-lg' : 'opacity-75 hover:opacity-100') + '">' + (t.id === theme.id ? '<i class="ph-bold ph-check text-white text-sm"></i>' : '') + '</button>').join('');
+            if (notify) showToast('Thème "' + theme.name + '" appliqué !', 'success');
+        }
+        window.selectAccentTheme = (id) => applyAccentTheme(id, true);
+        const RANK_TIERS = [
+            { id: 'curieux', title: 'Spectateur Curieux', minPoints: 0, icon: 'ph-fill ph-popcorn', headerIconClass: 'bg-zinc-700/70 text-zinc-200', badgeClass: 'bg-zinc-800/80 border-zinc-600/40 text-zinc-200' },
+            { id: 'pilotes', title: 'Amateur de Pilotes', minPoints: 100, icon: 'ph-fill ph-ticket', headerIconClass: 'bg-sky-500/20 text-sky-300', badgeClass: 'bg-sky-500/15 border-sky-400/35 text-sky-300' },
+            { id: 'canape', title: 'Habitué du Canapé', minPoints: 300, icon: 'ph-fill ph-armchair', headerIconClass: 'bg-emerald-500/20 text-emerald-300', badgeClass: 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300' },
+            { id: 'binge', title: 'Binge-Watcher Confirmé', minPoints: 700, icon: 'ph-fill ph-fire', headerIconClass: 'bg-indigo-500/25 text-indigo-300', badgeClass: 'bg-indigo-500/20 border-indigo-400/40 text-indigo-300' },
+            { id: 'critique', title: 'Critique Sérievore', minPoints: 1500, icon: 'ph-fill ph-medal', headerIconClass: 'bg-purple-500/25 text-purple-300', badgeClass: 'bg-purple-500/20 border-purple-400/40 text-purple-300' },
+            { id: 'legende', title: 'Légende du Streaming', minPoints: 3000, icon: 'ph-fill ph-crown', headerIconClass: 'bg-amber-500/25 text-amber-300', badgeClass: 'bg-amber-500/20 border-amber-400/45 text-amber-300' }
+        ];
+        const getFallbackPoster = (title) => 'https://placehold.co/300x450/161A26/818CF8?text=' + encodeURIComponent((title || 'Série').slice(0, 18));
+        function getPlatformBadgeHtml(platform) {
+            const p = platform || 'Autre';
+            const styles = { 'Netflix': 'bg-red-500/15 border-red-500/30 text-red-300', 'Prime Video': 'bg-sky-500/15 border-sky-500/30 text-sky-300', 'Disney+': 'bg-blue-500/15 border-blue-500/30 text-blue-300', 'Apple TV+': 'bg-zinc-200/15 border-zinc-300/30 text-zinc-200', 'Canal+': 'bg-zinc-900 border-white/20 text-white', 'Max': 'bg-indigo-500/15 border-indigo-500/30 text-indigo-300', 'Fichiers locaux': 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300' };
+            return '<span class="px-2 py-0.5 rounded-md border text-[10px] font-bold tracking-wide ' + (styles[p] || 'bg-white/10 border-white/15 text-zinc-300') + '">' + escapeHtml(p) + '</span>';
+        }
+        const LOCAL_USERS_KEY = 'suivi_series_users_v1', LOCAL_SESSION_KEY = 'suivi_series_session_v1', getLocalShowsKey = (uid) => 'suivi_series_shows_' + uid + '_v1';
+        const getLocalUsers = () => { try { return JSON.parse(localStorage.getItem(LOCAL_USERS_KEY) || '{}'); } catch { return {}; } };
+        const saveLocalUsers = (u) => localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(u));
+        const getLocalShows = (uid) => { try { return JSON.parse(localStorage.getItem(getLocalShowsKey(uid)) || '[]'); } catch { return []; } };
+        const saveLocalShows = (uid, s) => localStorage.setItem(getLocalShowsKey(uid), JSON.stringify(s));
+        function applyAuthenticatedUserUI(user) {
+            document.getElementById('splash-screen').classList.add('hidden');
+            if (user) {
+                currentUser = user;
+                document.getElementById('auth-screen').classList.add('hidden');
+                document.getElementById('app-shell').classList.remove('hidden');
+                document.getElementById('app-shell').classList.add('flex');
+                document.getElementById('bottom-nav').classList.remove('hidden');
+                const h = new Date().getHours();
+                document.getElementById('greeting-text').textContent = h < 18 ? 'Bonjour,' : 'Bonsoir,';
+                const displayName = user.isAnonymous ? 'Invité Cinéma' : (user.email?.split('@')[0] || 'Cinéphile');
+                document.getElementById('header-user-name').textContent = displayName;
+                document.getElementById('profile-avatar-large').textContent = displayName.charAt(0).toUpperCase();
+                document.getElementById('profile-name').textContent = displayName;
+                document.getElementById('profile-email').textContent = user.isAnonymous ? 'Session locale' : (user.email || '');
+                document.getElementById('profile-account-type').textContent = 'Sauvegarde Téléphone';
+                document.getElementById('local-backup-card').classList.remove('hidden');
+                hasInitialDataLoaded = false; previousRankId = null;
+                refreshLocalState();
+            } else {
+                currentUser = null; userShows = [];
+                document.getElementById('app-shell').classList.add('hidden');
+                document.getElementById('bottom-nav').classList.add('hidden');
+                document.getElementById('auth-screen').classList.remove('hidden');
+                document.getElementById('auth-screen').classList.add('flex');
+            }
+        }
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const styles = { success: 'bg-emerald-950/90 border-emerald-500/40 text-emerald-100', error: 'bg-rose-950/90 border-rose-500/40 text-rose-100', info: 'bg-cinema-900/90 border-indigo-500/40 text-white' };
+            const icons = { success: 'ph-fill ph-check-circle text-emerald-400', error: 'ph-fill ph-warning-circle text-rose-400', info: 'ph-fill ph-sparkle text-indigo-400' };
+            toast.className = 'pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl border backdrop-blur-xl shadow-2xl text-xs font-semibold transition-all duration-300 ' + (styles[type] || styles.info);
+            toast.innerHTML = '<i class="' + (icons[type] || icons.info) + ' text-lg shrink-0"></i><span>' + message + '</span>';
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 2800);
+        }
+        function askConfirmation(title, message) {
+            return new Promise((resolve) => {
+                const modal = document.getElementById('confirm-modal');
+                document.getElementById('confirm-title').textContent = title;
+                document.getElementById('confirm-message').textContent = message;
+                modal.classList.remove('hidden'); modal.classList.add('flex');
+                const cleanup = (r) => { modal.classList.add('hidden'); modal.classList.remove('flex'); resolve(r); };
+                document.getElementById('confirm-cancel-btn').onclick = () => cleanup(false);
+                document.getElementById('confirm-ok-btn').onclick = () => cleanup(true);
+            });
+        }
+        document.getElementById('tab-login').addEventListener('click', () => { authMode = 'login'; document.getElementById('tab-login').className = 'py-2.5 text-xs font-bold rounded-xl btn-cinema text-white transition'; document.getElementById('tab-register').className = 'py-2.5 text-xs font-bold rounded-xl text-zinc-400 hover:text-white transition'; document.getElementById('auth-submit-btn').querySelector('span').textContent = 'Se connecter'; });
+        document.getElementById('tab-register').addEventListener('click', () => { authMode = 'register'; document.getElementById('tab-register').className = 'py-2.5 text-xs font-bold rounded-xl btn-cinema text-white transition'; document.getElementById('tab-login').className = 'py-2.5 text-xs font-bold rounded-xl text-zinc-400 hover:text-white transition'; document.getElementById('auth-submit-btn').querySelector('span').textContent = "S'inscrire"; });
+        document.getElementById('auth-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const email = document.getElementById('auth-email').value.trim().toLowerCase();
+            const password = document.getElementById('auth-password').value;
+            const users = getLocalUsers();
+            if (authMode === 'register') {
+                if (users[email]) return showToast("Un compte existe déjà avec cet e-mail.", "error");
+                const newUser = { uid: 'local_' + btoa(email).replace(/[^a-zA-Z0-9]/g, ''), email, isAnonymous: false };
+                users[email] = { ...newUser, password }; saveLocalUsers(users);
+                localStorage.setItem(LOCAL_SESSION_KEY, JSON.stringify(newUser)); applyAuthenticatedUserUI(newUser);
+                showToast("Compte créé sur cet appareil !", "success");
+            } else {
+                const existing = users[email];
+                if (!existing || existing.password !== password) return showToast("E-mail ou mot de passe incorrect.", "error");
+                const sessionUser = { uid: existing.uid, email: existing.email, isAnonymous: false };
+                localStorage.setItem(LOCAL_SESSION_KEY, JSON.stringify(sessionUser)); applyAuthenticatedUserUI(sessionUser);
+                showToast("Bon retour sur Suivi Séries !", "success");
+            }
+        });
+        document.getElementById('google-auth-btn').addEventListener('click', () => showToast("Utilisez l'e-mail ou le mode invité sur cet appareil.", "info"));
+        document.getElementById('guest-auth-btn').addEventListener('click', () => {
+            const guestUser = { uid: 'local_guest', email: '', isAnonymous: true };
+            localStorage.setItem(LOCAL_SESSION_KEY, JSON.stringify(guestUser)); applyAuthenticatedUserUI(guestUser);
+            showToast("Mode invité activé.", "info");
+        });
+        document.getElementById('logout-btn').addEventListener('click', async () => {
+            if (await askConfirmation("Déconnexion", "Voulez-vous vous déconnecter ?")) {
+                localStorage.removeItem(LOCAL_SESSION_KEY); applyAuthenticatedUserUI(null);
+            }
+        });
+        document.getElementById('export-data-btn').addEventListener('click', () => {
+            if (!currentUser) return;
+            const blob = new Blob([JSON.stringify(userShows, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob); const a = document.createElement('a');
+            a.href = url; a.download = 'suivi-series-sauvegarde.json'; a.click(); URL.revokeObjectURL(url);
+            showToast("Sauvegarde téléchargée !", "success");
+        });
+        document.getElementById('import-data-input').addEventListener('change', (e) => {
+            const file = e.target.files[0]; if (!file || !currentUser) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const imported = JSON.parse(ev.target.result);
+                    if (!Array.isArray(imported)) throw new Error();
+                    saveLocalShows(currentUser.uid, imported); refreshLocalState();
+                    showToast(imported.length + " série(s) restaurée(s) !", "success");
+                } catch { showToast("Fichier invalide.", "error"); }
+            };
+            reader.readAsText(file);
+        });
+        function refreshLocalState() {
+            if (!currentUser) return;
+            userShows = getLocalShows(currentUser.uid);
+            userShows.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+            renderAllViews();
+            if (selectedShowId) {
+                const updated = userShows.find(s => s.id === selectedShowId);
+                if (updated) populateDetailModal(updated, false); else closeDetailModal();
+            }
+        }
+        function createUserShow(data) {
+            const current = getLocalShows(currentUser.uid);
+            current.unshift({ id: 'show_' + Date.now(), ...data });
+            saveLocalShows(currentUser.uid, current); refreshLocalState();
+        }
+        function modifyUserShow(id, fields) {
+            const current = getLocalShows(currentUser.uid);
+            const idx = current.findIndex(s => s.id === id);
+            if (idx !== -1) { current[idx] = { ...current[idx], ...fields }; saveLocalShows(currentUser.uid, current); refreshLocalState(); }
+        }
+        function removeUserShow(id) {
+            saveLocalShows(currentUser.uid, getLocalShows(currentUser.uid).filter(s => s.id !== id));
+            refreshLocalState();
+        }
+        const translationCache = new Map();
+        async function translateTextToFrench(text) {
+            const clean = (text || '').replace(/\s+/g, ' ').trim();
+            if (!clean) return '';
+            if (translationCache.has(clean)) return translationCache.get(clean);
+            try {
+                const res = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=fr&dt=t&q=' + encodeURIComponent(clean));
+                if (res.ok) {
+                    const data = await res.json();
+                    if (Array.isArray(data?.[0])) {
+                        const t = data[0].map(p => p[0] || '').join('').trim();
+                        if (t) { translationCache.set(clean, t); return t; }
+                    }
+                }
+            } catch {}
+            return clean;
+        }
+        const FALLBACK_CATALOG = [
+            { id: 82, name: "Game of Thrones", genres: ["Drama", "Adventure", "Fantasy"], rating: { average: 8.9 }, network: { name: "HBO" }, premiered: "2011-04-17", image: { medium: "https://static.tvmaze.com/uploads/images/medium_portrait/498/1245274.jpg" }, summary: "Neuf familles nobles se battent pour le contrôle des terres mythiques de Westeros." },
+            { id: 169, name: "Breaking Bad", genres: ["Drama", "Crime", "Thriller"], rating: { average: 9.2 }, network: { name: "AMC" }, premiered: "2008-01-20", image: { medium: "https://static.tvmaze.com/uploads/images/medium_portrait/501/1253519.jpg" }, summary: "Un professeur de chimie atteint d'un cancer s'associe à un ancien élève." },
+            { id: 2993, name: "Stranger Things", genres: ["Drama", "Horror", "Science-Fiction"], rating: { average: 8.5 }, webChannel: { name: "Netflix" }, premiered: "2016-07-15", image: { medium: "https://static.tvmaze.com/uploads/images/medium_portrait/595/1489169.jpg" }, summary: "Quand un jeune garçon disparaît, une petite ville découvre des expériences secrètes." },
+            { id: 44933, name: "Severance", genres: ["Drama", "Science-Fiction", "Thriller"], rating: { average: 8.4 }, webChannel: { name: "Apple TV+" }, premiered: "2022-02-18", image: { medium: "https://static.tvmaze.com/uploads/images/medium_portrait/550/1376450.jpg" }, summary: "Les souvenirs professionnels et personnels des employés ont été séparés." },
+            { id: 52663, name: "The Bear", genres: ["Drama", "Comedy"], rating: { average: 8.2 }, webChannel: { name: "Disney+" }, premiered: "2022-06-23", image: { medium: "https://static.tvmaze.com/uploads/images/medium_portrait/523/1308338.jpg" }, summary: "Un jeune chef rentre à Chicago pour reprendre la sandwicherie familiale." },
+            { id: 50039, name: "The Last of Us", genres: ["Drama", "Action", "Science-Fiction"], rating: { average: 8.4 }, network: { name: "HBO" }, premiered: "2023-01-15", image: { medium: "https://static.tvmaze.com/uploads/images/medium_portrait/563/1409008.jpg" }, summary: "Vingt ans après la destruction de la civilisation moderne, Joel escorte Ellie." }
+        ];
+        async function fetchWithTimeout(url, ms = 6500) {
+            const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
+            try { return await fetch(url, { signal: c.signal }); } finally { clearTimeout(t); }
+        }
+        let searchDebounceTimer = null;
+        const searchInput = document.getElementById('tvmaze-search-input'), clearSearchBtn = document.getElementById('clear-search-btn'), searchStatus = document.getElementById('search-status'), searchResults = document.getElementById('search-results');
+        document.getElementById('mode-auto-btn').addEventListener('click', () => { document.getElementById('mode-auto-btn').className = 'py-2.5 px-3 rounded-xl text-xs font-bold btn-cinema text-white transition flex items-center justify-center gap-1.5'; document.getElementById('mode-manual-btn').className = 'py-2.5 px-3 rounded-xl text-xs font-bold text-zinc-400 hover:text-white transition flex items-center justify-center gap-1.5'; document.getElementById('add-auto-section').classList.remove('hidden'); document.getElementById('add-manual-section').classList.add('hidden'); });
+        document.getElementById('mode-manual-btn').addEventListener('click', () => { document.getElementById('mode-manual-btn').className = 'py-2.5 px-3 rounded-xl text-xs font-bold btn-cinema text-white transition flex items-center justify-center gap-1.5'; document.getElementById('mode-auto-btn').className = 'py-2.5 px-3 rounded-xl text-xs font-bold text-zinc-400 hover:text-white transition flex items-center justify-center gap-1.5'; document.getElementById('add-manual-section').classList.remove('hidden'); document.getElementById('add-auto-section').classList.add('hidden'); });
+        clearSearchBtn.addEventListener('click', () => { searchInput.value = ''; clearSearchBtn.classList.add('hidden'); searchResults.innerHTML = ''; searchStatus.classList.remove('hidden'); });
+        searchInput.addEventListener('input', (e) => {
+            const q = e.target.value.trim(); clearSearchBtn.classList.toggle('hidden', q.length === 0);
+            clearTimeout(searchDebounceTimer);
+            if (q.length < 2) { searchResults.innerHTML = ''; searchStatus.classList.remove('hidden'); return; }
+            searchStatus.classList.remove('hidden'); searchStatus.innerHTML = '<div class="py-4"><i class="ph-bold ph-spinner animate-spin text-2xl text-indigo-400"></i></div>';
+            searchDebounceTimer = setTimeout(() => searchTVMaze(q), 400);
+        });
+        async function searchTVMaze(query) {
+            try {
+                const res = await fetchWithTimeout('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(query), 6500);
+                const data = await res.json();
+                if (!data || data.length === 0) { searchResults.innerHTML = ''; searchStatus.innerHTML = '<p class="font-semibold text-zinc-200">Aucun résultat.</p>'; return; }
+                searchStatus.classList.add('hidden');
+                const top = data.slice(0, 12); renderSearchResults(top);
+                top.forEach(async (item) => {
+                    const raw = stripHtml(item.show.summary); if (!raw) return;
+                    const fr = await translateTextToFrench(raw);
+                    const el = document.getElementById('search-summary-' + item.show.id); if (el && fr) el.textContent = fr;
+                });
+            } catch {
+                const local = FALLBACK_CATALOG.filter(s => s.name.toLowerCase().includes(query.toLowerCase())).map(show => ({ show }));
+                if (local.length > 0) { searchStatus.classList.add('hidden'); renderSearchResults(local); }
+                else { searchResults.innerHTML = ''; searchStatus.innerHTML = '<p class="text-rose-400 font-semibold">Catalogue hors-ligne. Utilisez Ajout Manuel.</p>'; }
+            }
+        }
+        function renderSearchResults(results) {
+            searchResults.innerHTML = results.map(item => {
+                const s = item.show, poster = s.image?.medium || getFallbackPoster(s.name), net = s.network?.name || s.webChannel?.name || 'Série TV';
+                const added = userShows.some(u => String(u.tvmazeId) === String(s.id) || (u.title || '').toLowerCase() === (s.name || '').toLowerCase());
+                return '<div class="glass-card rounded-2xl p-3 flex gap-3 items-start"><img src="' + poster + '" class="w-16 h-24 object-cover rounded-xl bg-cinema-800 shrink-0"><div class="flex-1 min-w-0"><h4 class="text-sm font-extrabold text-white truncate">' + escapeHtml(s.name) + '</h4><p class="text-[11px] text-zinc-400">' + escapeHtml(net) + '</p><p id="search-summary-' + s.id + '" class="text-[11px] text-zinc-400 line-clamp-2 mt-1">' + escapeHtml(stripHtml(s.summary) || 'Aucun résumé.') + '</p><div class="mt-2.5 flex justify-end"><button type="button" ' + (added ? 'disabled' : 'onclick="importTVMazeShow(' + s.id + ')"') + ' id="import-btn-' + s.id + '" class="px-3.5 py-1.5 rounded-xl text-xs font-bold ' + (added ? 'bg-emerald-500/15 text-emerald-300' : 'btn-cinema text-white') + '">' + (added ? 'Dans ma liste' : '+ Ajouter') + '</button></div></div></div>';
+            }).join('');
+        }
+        window.importTVMazeShow = async function(id) {
+            let showObj = FALLBACK_CATALOG.find(s => Number(s.id) === Number(id)), epsList = [];
+            try { const r = await fetchWithTimeout('https://api.tvmaze.com/shows/' + id + '?embed=episodes', 6500); if (r.ok) { const d = await r.json(); showObj = d; epsList = d._embedded?.episodes || []; } } catch {}
+            if (!showObj) return;
+            const episodesBySeason = {}; let totalEpisodes = 0;
+            for (const ep of epsList) {
+                if (!ep || ep.season == null || ep.number == null) continue;
+                const k = String(ep.season); if (!episodesBySeason[k]) episodesBySeason[k] = [];
+                episodesBySeason[k].push({ number: ep.number, name: ep.name || ('Épisode ' + ep.number), summary: stripHtml(ep.summary) }); totalEpisodes++;
+            }
+            const sKeys = Object.keys(episodesBySeason).map(Number);
+            const rawSum = stripHtml(showObj.summary), frSum = rawSum ? await translateTextToFrench(rawSum) : '';
+            createUserShow({ tvmazeId: String(showObj.id), title: showObj.name, poster: showObj.image?.medium || getFallbackPoster(showObj.name), banner: showObj.image?.original || showObj.image?.medium || getFallbackPoster(showObj.name), network: showObj.network?.name || showObj.webChannel?.name || 'Série TV', platform: 'Autre', genres: showObj.genres || [], rating: showObj.rating?.average || null, summary: frSum || rawSum, summaryLang: 'fr', status: 'En cours', viewingMode: 'Solo', currentSeason: 1, currentEpisode: 1, totalSeasons: sKeys.length ? Math.max(...sKeys) : 1, totalEpisodes, episodesBySeason, notes: '', updatedAt: Date.now() });
+            showToast('"' + showObj.name + '" ajoutée !', 'success');
+        };
+        document.getElementById('manual-add-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const title = document.getElementById('manual-title').value.trim(); if (!title) return;
+            const s = Math.max(1, parseInt(document.getElementById('manual-season').value, 10) || 1), ep = Math.max(1, parseInt(document.getElementById('manual-episode').value, 10) || 1);
+            createUserShow({ title, poster: getFallbackPoster(title), banner: getFallbackPoster(title), network: document.getElementById('manual-platform').value, platform: document.getElementById('manual-platform').value, genres: [], rating: null, summary: '', status: 'En cours', viewingMode: document.getElementById('manual-mode').value, currentSeason: s, currentEpisode: ep, totalSeasons: s, totalEpisodes: 0, episodesBySeason: {}, notes: document.getElementById('manual-notes').value.trim(), updatedAt: Date.now() });
+            e.target.reset(); showToast('"' + title + '" ajoutée !', 'success'); switchTab('watching');
+        });
+        function getShowWatchedStats(show) {
+            const curS = show.currentSeason || 1, curE = show.currentEpisode || 1, keys = Object.keys(show.episodesBySeason || {}).map(Number);
+            if (show.status === 'Terminée') return { watchedEps: show.totalEpisodes || Math.max(1, curS * 8), completedSeasons: keys.length || curS };
+            let watchedEps = 0;
+            if (keys.length > 0) { for (const s of keys) { const len = (show.episodesBySeason[String(s)] || []).length; if (s < curS) watchedEps += len; else if (s === curS) watchedEps += Math.max(0, curE - 1); } }
+            else watchedEps = ((curS - 1) * 10) + Math.max(0, curE - 1);
+            return { watchedEps, completedSeasons: Math.max(0, curS - 1) };
+        }
+        function renderAllViews() {
+            let eps = 0, seasons = 0, showsDone = 0;
+            for (const s of userShows) { const st = getShowWatchedStats(s); eps += st.watchedEps; seasons += st.completedSeasons; if (s.status === 'Terminée') showsDone++; }
+            const pts = (eps * 5) + (seasons * 15) + (showsDone * 50);
+            let rank = RANK_TIERS[0], next = null;
+            for (let i = 0; i < RANK_TIERS.length; i++) { if (pts >= RANK_TIERS[i].minPoints) { rank = RANK_TIERS[i]; next = RANK_TIERS[i + 1] || null; } }
+            document.getElementById('header-rank-title').textContent = rank.title;
+            document.getElementById('header-rank-points').textContent = pts + ' pts';
+            document.getElementById('prof-rank-name').textContent = rank.title;
+            document.getElementById('prof-total-points').textContent = pts;
+            document.getElementById('prof-rank-next-label').textContent = next ? ('Encore ' + (next.minPoints - pts) + ' pts avant ' + next.title) : 'Rang maximal atteint !';
+            document.getElementById('prof-rank-bar').style.width = next ? Math.min(100, Math.max(5, Math.round(((pts - rank.minPoints) / (next.minPoints - rank.minPoints)) * 100))) + '%' : '100%';
+            document.getElementById('pts-breakdown-eps').textContent = (eps * 5) + ' pts'; document.getElementById('pts-count-eps').textContent = eps + ' ép. × 5';
+            document.getElementById('pts-breakdown-seasons').textContent = (seasons * 15) + ' pts'; document.getElementById('pts-count-seasons').textContent = seasons + ' sais. × 15';
+            document.getElementById('pts-breakdown-shows').textContent = (showsDone * 50) + ' pts'; document.getElementById('pts-count-shows').textContent = showsDone + ' sér. × 50';
+            document.getElementById('prof-stat-total').textContent = userShows.length; document.getElementById('prof-stat-eps').textContent = eps;
+            document.getElementById('prof-stat-watchlist').textContent = userShows.filter(s => s.status === 'À voir').length; document.getElementById('prof-stat-completed').textContent = showsDone;
+            document.getElementById('ranks-ladder-list').innerHTML = RANK_TIERS.map(t => '<div class="flex items-center justify-between p-2.5 rounded-2xl border ' + (pts >= t.minPoints ? 'bg-white/[0.04] border-white/10' : 'opacity-50 border-white/5') + '"><span class="text-xs font-bold text-white">' + t.title + ' (' + t.minPoints + ' pts)</span><span class="text-xs font-bold text-emerald-400">' + (pts >= t.minPoints ? '✓' : '🔒') + '</span></div>').join('');
+            const watching = userShows.filter(s => s.status === 'En cours');
+            document.getElementById('stat-watching').textContent = watching.length; document.getElementById('stat-episodes').textContent = eps; document.getElementById('stat-completed').textContent = showsDone;
+            const heroCont = document.getElementById('hero-resume-container'), listEl = document.getElementById('watching-list');
+            if (watching.length === 0) { heroCont.classList.add('hidden'); listEl.innerHTML = '<div class="glass-card rounded-3xl p-7 text-center space-y-3"><h4 class="text-base font-extrabold text-white">Aucune série en cours</h4><button onclick="switchTab(\'add\')" class="px-4 py-2.5 rounded-xl btn-cinema text-white text-xs font-bold">+ Ajouter une série</button></div>'; }
+            else {
+                const h = watching[0]; heroCont.classList.remove('hidden');
+                document.getElementById('hero-resume-card').innerHTML = '<div onclick="openDetailModal(\'' + h.id + '\')" class="glass-card rounded-3xl p-4 flex items-center gap-3.5 cursor-pointer"><img src="' + h.poster + '" class="w-16 h-24 object-cover rounded-2xl shrink-0"><div class="flex-1 min-w-0"><h4 class="text-base font-extrabold text-white truncate">' + escapeHtml(h.title) + '</h4><p class="text-xs font-bold text-indigo-300 mt-0.5">S' + String(h.currentSeason || 1).padStart(2, '0') + ' • E' + String(h.currentEpisode || 1).padStart(2, '0') + '</p></div><button type="button" onclick="event.stopPropagation(); advanceNextEpisode(\'' + h.id + '\')" class="w-11 h-11 rounded-2xl btn-cinema text-white flex items-center justify-center"><i class="ph-bold ph-check text-lg"></i></button></div>';
+                listEl.innerHTML = watching.slice(1).map(s => '<div onclick="openDetailModal(\'' + s.id + '\')" class="glass-card rounded-2xl p-3 flex items-center gap-3 cursor-pointer"><img src="' + s.poster + '" class="w-14 h-20 object-cover rounded-xl shrink-0"><div class="flex-1 min-w-0"><h4 class="text-sm font-extrabold text-white truncate">' + escapeHtml(s.title) + '</h4><p class="text-[11px] text-zinc-300">S' + String(s.currentSeason || 1).padStart(2, '0') + ' • E' + String(s.currentEpisode || 1).padStart(2, '0') + '</p></div><button type="button" onclick="event.stopPropagation(); advanceNextEpisode(\'' + s.id + '\')" class="w-10 h-10 rounded-xl glass-pill text-indigo-300 flex items-center justify-center"><i class="ph-bold ph-check"></i></button></div>').join('');
+            }
+            let filtered = [...userShows];
+            if (activeLibraryFilter !== 'all') filtered = filtered.filter(s => s.status === activeLibraryFilter);
+            if (librarySearchQuery) filtered = filtered.filter(s => (s.title || '').toLowerCase().includes(librarySearchQuery.toLowerCase()));
+            document.getElementById('library-total-badge').textContent = userShows.length + ' série(s)';
+            document.getElementById('library-list').innerHTML = filtered.length === 0 ? '<div class="glass-card rounded-3xl p-8 text-center text-xs text-zinc-400">Aucune série trouvée.</div>' : '<div class="grid grid-cols-2 gap-3">' + filtered.map(s => '<div onclick="openDetailModal(\'' + s.id + '\')" class="glass-card rounded-2xl overflow-hidden cursor-pointer"><div class="relative aspect-[2/3]"><img src="' + s.poster + '" class="w-full h-full object-cover"><div class="absolute inset-0 bg-gradient-to-t from-cinema-950 via-transparent to-black/30"></div><div class="absolute bottom-2 left-2.5 right-2.5"><p class="text-[10px] font-extrabold text-indigo-300">S' + String(s.currentSeason || 1).padStart(2, '0') + ' • E' + String(s.currentEpisode || 1).padStart(2, '0') + '</p><h4 class="text-xs font-extrabold text-white truncate">' + escapeHtml(s.title) + '</h4></div></div></div>').join('') + '</div>';
+        }
+        document.getElementById('library-search-input').addEventListener('input', (e) => { librarySearchQuery = e.target.value.trim(); renderAllViews(); });
+        document.querySelectorAll('#library-filters .filter-pill').forEach(btn => btn.addEventListener('click', () => { activeLibraryFilter = btn.dataset.filter; renderAllViews(); }));
+        window.advanceNextEpisode = (id) => {
+            const s = userShows.find(x => x.id === id); if (!s) return;
+            let curS = s.currentSeason || 1, curE = s.currentEpisode || 1;
+            const eps = s.episodesBySeason?.[String(curS)];
+            if (Array.isArray(eps) && eps.length > 0 && curE >= eps.length) {
+                if (s.episodesBySeason?.[String(curS + 1)]?.length > 0) { curS++; curE = 1; }
+                else { modifyUserShow(id, { status: 'Terminée', updatedAt: Date.now() }); return showToast('Série terminée (+50 pts) !', 'success'); }
+            } else curE++;
+            modifyUserShow(id, { currentSeason: curS, currentEpisode: curE, status: 'En cours', updatedAt: Date.now() });
+            showToast('Épisode validé (+5 pts) !', 'success');
+        };
+        window.openDetailModal = (id) => { const s = userShows.find(x => x.id === id); if (!s) return; selectedShowId = id; viewedDetailSeason = s.currentSeason || 1; populateDetailModal(s); document.getElementById('detail-modal').classList.remove('hidden'); document.getElementById('detail-modal').classList.add('flex'); };
+        function closeDetailModal() { selectedShowId = null; document.getElementById('detail-modal').classList.add('hidden'); document.getElementById('detail-modal').classList.remove('flex'); }
+        document.getElementById('close-detail-btn').onclick = closeDetailModal; document.getElementById('save-close-detail-btn').onclick = closeDetailModal;
+        document.getElementById('delete-show-btn').onclick = async () => { if (selectedShowId && await askConfirmation('Supprimer', 'Retirer cette série ?')) { const id = selectedShowId; closeDetailModal(); removeUserShow(id); } };
+        function populateDetailModal(s) {
+            document.getElementById('detail-banner').src = s.banner || s.poster; document.getElementById('detail-poster').src = s.poster;
+            document.getElementById('detail-title').textContent = s.title; document.getElementById('detail-current-ep-code').textContent = 'S' + String(s.currentSeason || 1).padStart(2, '0') + ' • E' + String(s.currentEpisode || 1).padStart(2, '0');
+            document.getElementById('detail-status').value = s.status || 'En cours'; document.getElementById('detail-platform').value = s.platform || 'Netflix'; document.getElementById('detail-mode').value = s.viewingMode || 'Solo';
+            document.getElementById('detail-notes').value = s.notes || '';
+            if (s.summary) { document.getElementById('detail-summary-box').classList.remove('hidden'); document.getElementById('detail-summary').textContent = s.summary; }
+        }
+        document.getElementById('detail-next-ep-btn').onclick = () => { if (selectedShowId) advanceNextEpisode(selectedShowId); };
+        document.getElementById('detail-status').onchange = (e) => { if (selectedShowId) modifyUserShow(selectedShowId, { status: e.target.value, updatedAt: Date.now() }); };
+        document.getElementById('detail-platform').onchange = (e) => { if (selectedShowId) modifyUserShow(selectedShowId, { platform: e.target.value, updatedAt: Date.now() }); };
+        document.getElementById('detail-mode').onchange = (e) => { if (selectedShowId) modifyUserShow(selectedShowId, { viewingMode: e.target.value, updatedAt: Date.now() }); };
+        document.getElementById('detail-notes').oninput = (e) => { if (selectedShowId) modifyUserShow(selectedShowId, { notes: e.target.value, updatedAt: Date.now() }); };
+        window.switchTab = (tab) => {
+            ['watching', 'library', 'discover', 'add', 'profile'].forEach(v => document.getElementById('view-' + v).classList.toggle('hidden', v !== tab));
+            if (tab === 'discover') loadPersonalizedRecommendations(false);
+        };
+        let expandedRecIds = new Set();
+        window.toggleRecCard = (id) => { if (expandedRecIds.has(id)) expandedRecIds.delete(id); else expandedRecIds.add(id); loadPersonalizedRecommendations(false); };
+        window.loadPersonalizedRecommendations = async (force) => {
+            const listEl = document.getElementById('discover-list');
+            const pool = FALLBACK_CATALOG.filter(s => !userShows.some(u => (u.title || '').toLowerCase() === s.name.toLowerCase()));
+            listEl.innerHTML = pool.map(s => '<div onclick="toggleRecCard(' + s.id + ')" class="glass-card rounded-2xl p-3.5 cursor-pointer space-y-2"><div class="flex gap-3 items-start"><img src="' + s.image.medium + '" class="w-16 h-24 object-cover rounded-xl shrink-0"><div class="flex-1 min-w-0"><h4 class="text-sm font-extrabold text-white truncate">' + escapeHtml(s.name) + '</h4><p class="text-[11px] font-semibold text-amber-300 line-clamp-2 mt-1">Car vous aimez : ' + (s.genres || []).join(', ') + '</p><div class="mt-2 flex justify-end"><button type="button" onclick="event.stopPropagation(); importTVMazeShow(' + s.id + ')" class="px-3 py-1.5 rounded-xl text-[11px] font-bold btn-cinema text-white">+ Ajouter</button></div></div></div>' + (expandedRecIds.has(s.id) ? '<p class="text-xs text-zinc-300 pt-2 border-t border-white/10">' + escapeHtml(s.summary) + '</p>' : '') + '</div>').join('');
+        };
+        function escapeHtml(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+        function stripHtml(html) { const d = document.createElement('div'); d.innerHTML = html || ''; return (d.textContent || '').trim(); }
+        let deferredPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; });
+        document.getElementById('install-home-btn').onclick = async () => { if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; } else { document.getElementById('install-guide-steps').innerHTML = '<p>Appuyez sur les <strong>3 petits points (⋮)</strong> en haut à droite de Chrome puis sur <strong>« Ajouter à l\'écran d\'accueil »</strong>.</p>'; document.getElementById('install-guide-modal').classList.remove('hidden'); document.getElementById('install-guide-modal').classList.add('flex'); } };
+        document.getElementById('close-install-guide-btn').onclick = () => document.getElementById('install-guide-modal').classList.add('hidden');
+        document.getElementById('ok-install-guide-btn').onclick = () => document.getElementById('install-guide-modal').classList.add('hidden');
+        document.getElementById('share-app-btn').onclick = () => { if (navigator.share) navigator.share({ title: 'Suivi Séries', url: window.location.href }); else showToast('Lien copié !', 'success'); };
+        document.getElementById('copy-link-btn').onclick = () => { navigator.clipboard?.writeText(window.location.href); showToast('Lien copié !', 'success'); };
+        window.addEventListener('DOMContentLoaded', () => {
+            applyAccentTheme(localStorage.getItem(THEME_STORAGE_KEY) || 'indigo', false);
+            const saved = localStorage.getItem(LOCAL_SESSION_KEY);
+            applyAuthenticatedUserUI(saved ? JSON.parse(saved) : null);
+        });
+    </script>
+</body>
+</html>
