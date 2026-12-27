@@ -1,7 +1,7 @@
 {
   "name": "Suivi Séries",
   "short_name": "Suivi Séries",
-  "description": "Suivez vos séries, notez votre épisode en cours et débloquez des statuts.",
+  "description": "Suivez vos séries, notez votre épisode et votre minute d'arrêt, et débloquez des statuts.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -14,13 +14,25 @@
       "src": "./icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "./icon.svg",
