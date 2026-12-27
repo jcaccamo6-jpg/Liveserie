@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<html lang="fr" class="dark">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#090B10">
-    <meta name="description" content="Suivez vos séries, notez votre épisode et votre minute d'arrêt, et débloquez des statuts.">
+    <meta name="description" content="Suivez vos séries hors-ligne : épisodes, minutes d'arrêt, calendrier des sorties, bilan annuel et transferts rapides.">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Suivi Séries">
-    <title>Suivi Séries v4 — Votre vidéothèque</title>
+    <title>Suivi Séries v5 — Votre vidéothèque hors-ligne</title>
     <link rel="manifest" href="./manifest.json">
     <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
     <link rel="apple-touch-icon" href="./icon-192.png">
@@ -24,219 +24,582 @@
             window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
         }
     </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        if (window.tailwind) {
-            tailwind.config = {
-                darkMode: 'class',
-                theme: {
-                    extend: {
-                        fontFamily: { sans: ['Inter', 'sans-serif'] },
-                        colors: {
-                            cinema: { 950: '#090B10', 900: '#10131C', 850: '#161A26', 800: '#1E2333' }
-                        }
-                    }
-                }
-            };
-        }
-    </script>
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
     <link rel="stylesheet" href="./styles.css">
     <script src="./app.js" defer></script>
 </head>
-<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-500 selection:text-white relative overflow-x-hidden">
-    <!-- Toast Container (supporte un bouton Annuler optionnel) -->
-    <div id="toast-container" class="fixed top-5 left-1/2 -translate-x-1/2 z-[110] flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
+<body>
+    <!-- Sprite SVG autonome (zéro CDN externe) -->
+    <svg xmlns="http://www.w3.org/2000/svg" class="hidden" aria-hidden="true">
+        <defs>
+            <symbol id="ic-film" viewBox="0 0 24 24">
+                <rect x="3" y="5" width="18" height="14" rx="2.5"/>
+                <path d="M3 10h18M8 5l-2 5M14 5l-2 5"/>
+            </symbol>
+            <symbol id="ic-play" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9"/>
+                <polygon points="10,8.5 16,12 10,15.5" fill="currentColor" stroke="none"/>
+            </symbol>
+            <symbol id="ic-pause" viewBox="0 0 24 24">
+                <rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/>
+                <rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/>
+            </symbol>
+            <symbol id="ic-check" viewBox="0 0 24 24">
+                <path d="M5 13l4.5 4.5L19 7"/>
+            </symbol>
+            <symbol id="ic-check-double" viewBox="0 0 24 24">
+                <path d="M2 13l4.5 4.5L16 7"/>
+                <path d="M10 15l2.5 2.5L22 7"/>
+            </symbol>
+            <symbol id="ic-plus" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 8v8M8 12h8"/>
+            </symbol>
+            <symbol id="ic-grid" viewBox="0 0 24 24">
+                <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+                <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+                <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+                <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+            </symbol>
+            <symbol id="ic-sparkle" viewBox="0 0 24 24">
+                <path d="M12 3l1.9 5.3L19 10l-5.1 1.7L12 17l-1.9-5.3L5 10l5.1-1.7L12 3z"/>
+                <path d="M19 15l.7 2L22 18l-2.3.7-.7 2-.7-2L16 18l2.3-.7.7-2z"/>
+            </symbol>
+            <symbol id="ic-user" viewBox="0 0 24 24">
+                <circle cx="12" cy="8.5" r="3.5"/>
+                <path d="M5 19.5c0-3.2 3.1-5.5 7-5.5s7 2.3 7 5.5"/>
+            </symbol>
+            <symbol id="ic-x" viewBox="0 0 24 24">
+                <path d="M6 6l12 12M18 6L6 18"/>
+            </symbol>
+            <symbol id="ic-search" viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="6.5"/>
+                <path d="M16 16l4.5 4.5"/>
+            </symbol>
+            <symbol id="ic-pencil" viewBox="0 0 24 24">
+                <path d="M4 20h4l10.5-10.5a2 2 0 0 0-4-4L4 16v4z"/>
+            </symbol>
+            <symbol id="ic-refresh" viewBox="0 0 24 24">
+                <path d="M20 11a8 8 0 1 0-2.3 5.7"/>
+                <path d="M20 6v5h-5"/>
+            </symbol>
+            <symbol id="ic-trash" viewBox="0 0 24 24">
+                <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13"/>
+            </symbol>
+            <symbol id="ic-clock" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 7v5l3.5 2"/>
+            </symbol>
+            <symbol id="ic-calendar" viewBox="0 0 24 24">
+                <rect x="3" y="5" width="18" height="16" rx="2.5"/>
+                <path d="M3 10h18M8 3v4M16 3v4"/>
+            </symbol>
+            <symbol id="ic-dice" viewBox="0 0 24 24">
+                <rect x="4" y="4" width="16" height="16" rx="3"/>
+                <circle cx="8.5" cy="8.5" r="1" fill="currentColor" stroke="none"/>
+                <circle cx="15.5" cy="8.5" r="1" fill="currentColor" stroke="none"/>
+                <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/>
+                <circle cx="8.5" cy="15.5" r="1" fill="currentColor" stroke="none"/>
+                <circle cx="15.5" cy="15.5" r="1" fill="currentColor" stroke="none"/>
+            </symbol>
+            <symbol id="ic-chart" viewBox="0 0 24 24">
+                <path d="M4 20h16"/>
+                <rect x="5" y="12" width="3.5" height="8" rx="1"/>
+                <rect x="10.2" y="7" width="3.5" height="13" rx="1"/>
+                <rect x="15.5" y="4" width="3.5" height="16" rx="1"/>
+            </symbol>
+            <symbol id="ic-star" viewBox="0 0 24 24">
+                <path d="M12 3l2.7 5.6 6.2.9-4.5 4.4 1.1 6.1L12 17l-5.5 3 1.1-6.1-4.5-4.4 6.2-.9L12 3z" fill="currentColor" stroke="none"/>
+            </symbol>
+            <symbol id="ic-trophy" viewBox="0 0 24 24">
+                <path d="M7 4h10v4a5 5 0 0 1-10 0V4z"/>
+                <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 13v4M8 20h8M10 17h4"/>
+            </symbol>
+            <symbol id="ic-crown" viewBox="0 0 24 24">
+                <path d="M3 18l2-10 5 4 2-6 2 6 5-4 2 10H3z" fill="currentColor" stroke="none"/>
+            </symbol>
+            <symbol id="ic-medal" viewBox="0 0 24 24">
+                <circle cx="12" cy="14" r="5"/>
+                <path d="M8.5 3l2 6M15.5 3l-2 6"/>
+            </symbol>
+            <symbol id="ic-flame" viewBox="0 0 24 24">
+                <path d="M12 3c2 3 5 5.2 5 9a5 5 0 0 1-10 0c0-2 1-3.8 2.3-5.2.1 1.4.8 2.3 1.7 2.8-.2-2.4.1-4.6 1-6.6z"/>
+            </symbol>
+            <symbol id="ic-ticket" viewBox="0 0 24 24">
+                <path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4V7z"/>
+            </symbol>
+            <symbol id="ic-popcorn" viewBox="0 0 24 24">
+                <path d="M6 10l1.5 10h9L18 10H6z"/>
+                <path d="M7.5 10a2.5 2.5 0 1 1 3-3.5A2.5 2.5 0 0 1 15 7a2.5 2.5 0 0 1 1.5 3"/>
+            </symbol>
+            <symbol id="ic-download" viewBox="0 0 24 24">
+                <path d="M12 4v11M7 11l5 5 5-5M5 19h14"/>
+            </symbol>
+            <symbol id="ic-share" viewBox="0 0 24 24">
+                <path d="M21 3L10 14M21 3l-7 18-4-7-7-4 18-7z"/>
+            </symbol>
+            <symbol id="ic-copy" viewBox="0 0 24 24">
+                <rect x="8" y="8" width="12" height="12" rx="2"/>
+                <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>
+            </symbol>
+            <symbol id="ic-chevron-down" viewBox="0 0 24 24">
+                <path d="M6 9l6 6 6-6"/>
+            </symbol>
+            <symbol id="ic-chevron-right" viewBox="0 0 24 24">
+                <path d="M9 6l6 6-6 6"/>
+            </symbol>
+            <symbol id="ic-arrow-right" viewBox="0 0 24 24">
+                <path d="M5 12h14M13 6l6 6-6 6"/>
+            </symbol>
+            <symbol id="ic-history" viewBox="0 0 24 24">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+                <path d="M3 3v5h5M12 7v5l3 2"/>
+            </symbol>
+            <symbol id="ic-list" viewBox="0 0 24 24">
+                <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>
+            </symbol>
+            <symbol id="ic-note" viewBox="0 0 24 24">
+                <rect x="4" y="3" width="16" height="18" rx="2"/>
+                <path d="M8 8h8M8 12h8M8 16h5"/>
+            </symbol>
+            <symbol id="ic-copyright" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M14.8 9.2a4 4 0 1 0 0 5.6"/>
+            </symbol>
+            <symbol id="ic-repeat" viewBox="0 0 24 24">
+                <path d="M17 2l4 4-4 4"/>
+                <path d="M3 11V9a3 3 0 0 1 3-3h15"/>
+                <path d="M7 22l-4-4 4-4"/>
+                <path d="M21 13v2a3 3 0 0 1-3 3H3"/>
+            </symbol>
+            <symbol id="ic-tag" viewBox="0 0 24 24">
+                <path d="M20 13l-7 7-9-9V4h7l9 9z"/>
+                <circle cx="8" cy="8" r="1.2" fill="currentColor" stroke="none"/>
+            </symbol>
+            <symbol id="ic-camera" viewBox="0 0 24 24">
+                <path d="M4 8h3l2-2h6l2 2h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"/>
+                <circle cx="12" cy="13.5" r="3"/>
+            </symbol>
+            <symbol id="ic-qr" viewBox="0 0 24 24">
+                <rect x="3" y="3" width="7" height="7" rx="1"/>
+                <rect x="14" y="3" width="7" height="7" rx="1"/>
+                <rect x="3" y="14" width="7" height="7" rx="1"/>
+                <path d="M14 14h3v3h-3zM18 18h3v3h-3zM18 14h3M14 20h3"/>
+            </symbol>
+            <symbol id="ic-hourglass" viewBox="0 0 24 24">
+                <path d="M6 3h12M6 21h12M7 3v3l5 5-5 5v5M17 3v3l-5 5 5 5v5"/>
+            </symbol>
+            <symbol id="ic-globe" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>
+            </symbol>
+            <symbol id="ic-mobile" viewBox="0 0 24 24">
+                <rect x="6" y="2.5" width="12" height="19" rx="2.5"/>
+                <path d="M11 18h2"/>
+            </symbol>
+        </defs>
+    </svg>
+
+    <!-- Toasts -->
+    <div id="toast-container" class="toast-container"></div>
 
     <!-- Confirmation Modal -->
-    <div id="confirm-modal" class="fixed inset-0 z-[95] bg-black/80 hidden items-center justify-center p-4">
-        <div class="modal-panel glass-card rounded-3xl max-w-sm w-full p-6">
-            <h3 id="confirm-title" class="text-lg font-bold text-white mb-2">Confirmation</h3>
-            <p id="confirm-message" class="text-sm text-zinc-400 mb-6 leading-relaxed">Êtes-vous sûr ?</p>
-            <div class="flex gap-2.5 justify-end flex-wrap">
-                <button type="button" id="confirm-cancel-btn" class="px-4 py-2.5 rounded-xl text-sm font-medium bg-white/5 text-zinc-300">Annuler</button>
-                <button type="button" id="confirm-alt-btn" class="hidden px-4 py-2.5 rounded-xl text-sm font-semibold glass-pill text-indigo-300">Fusionner</button>
-                <button type="button" id="confirm-ok-btn" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-rose-600 text-white">Confirmer</button>
+    <div id="confirm-modal" class="modal-backdrop modal-z-top hidden">
+        <div class="modal-panel glass-card space-y-4">
+            <h3 id="confirm-title" class="text-lg font-bold text-white">Confirmation</h3>
+            <p id="confirm-message" class="text-sm text-muted">Êtes-vous sûr ?</p>
+            <div class="flex gap-2 justify-end flex-wrap">
+                <button type="button" id="confirm-cancel-btn" class="btn-ghost">Annuler</button>
+                <button type="button" id="confirm-alt-btn" class="btn-secondary hidden">Fusionner</button>
+                <button type="button" id="confirm-ok-btn" class="btn-danger-solid">Confirmer</button>
             </div>
         </div>
     </div>
 
     <!-- Minute d'arrêt Modal -->
-    <div id="minute-modal" class="fixed inset-0 z-[92] bg-black/80 hidden items-center justify-center p-4">
-        <div class="modal-panel glass-card rounded-3xl max-w-sm w-full p-6 space-y-4 border border-amber-400/20">
+    <div id="minute-modal" class="modal-backdrop modal-z-mid hidden">
+        <div class="modal-panel glass-card space-y-4" style="border-color: rgba(251, 191, 36, 0.28);">
             <div class="space-y-1">
                 <h3 class="text-lg font-bold text-white flex items-center gap-2">
-                    <i class="ph-fill ph-pause-circle text-amber-400 text-xl"></i> Arrêt dans l'épisode
+                    <svg class="ic ic-md text-amber"><use href="#ic-pause"></use></svg>
+                    <span>Arrêt dans l'épisode</span>
                 </h3>
-                <p id="minute-modal-subtitle" class="text-xs text-zinc-400 truncate">Série • S01 • E01</p>
+                <p id="minute-modal-subtitle" class="text-xs text-muted truncate">Série • S01 • E01</p>
             </div>
-            <div class="bg-cinema-950/80 border border-white/10 rounded-2xl py-4 px-3 text-center">
-                <div id="minute-modal-display" class="text-2xl font-extrabold text-amber-300">Début (0 min)</div>
+            <div class="card-sub text-center" style="padding: 16px;">
+                <div id="minute-modal-display" class="text-2xl font-extrabold text-amber">Début (0 min)</div>
             </div>
             <input type="range" id="minute-modal-slider" min="0" max="60" value="0" class="minute-range">
-            <div class="flex items-center justify-between gap-1">
-                <button type="button" data-minute-delta="-10" class="px-2 py-2 rounded-xl glass-pill text-[11px] font-bold text-zinc-200">-10</button>
-                <button type="button" data-minute-delta="-5" class="px-2 py-2 rounded-xl glass-pill text-[11px] font-bold text-zinc-200">-5</button>
-                <button type="button" data-minute-delta="-1" class="px-2 py-2 rounded-xl glass-pill text-[11px] font-bold text-zinc-200">-1</button>
-                <input type="number" id="minute-modal-input" min="0" max="600" inputmode="numeric" value="0" aria-label="Minute d'arrêt" class="w-16 bg-cinema-950 border border-amber-400/30 rounded-xl py-2 px-1 text-center text-sm font-extrabold text-white focus:outline-none focus:border-amber-400">
-                <button type="button" data-minute-delta="1" class="px-2 py-2 rounded-xl glass-pill text-[11px] font-bold text-zinc-200">+1</button>
-                <button type="button" data-minute-delta="5" class="px-2 py-2 rounded-xl glass-pill text-[11px] font-bold text-zinc-200">+5</button>
-                <button type="button" data-minute-delta="10" class="px-2 py-2 rounded-xl glass-pill text-[11px] font-bold text-zinc-200">+10</button>
+            <div class="minute-step-row">
+                <button type="button" data-minute-delta="-10" class="glass-pill step-btn">-10</button>
+                <button type="button" data-minute-delta="-5" class="glass-pill step-btn">-5</button>
+                <button type="button" data-minute-delta="-1" class="glass-pill step-btn">-1</button>
+                <input type="number" id="minute-modal-input" min="0" max="600" inputmode="numeric" value="0" aria-label="Minute d'arrêt" class="minute-num-input">
+                <button type="button" data-minute-delta="1" class="glass-pill step-btn">+1</button>
+                <button type="button" data-minute-delta="5" class="glass-pill step-btn">+5</button>
+                <button type="button" data-minute-delta="10" class="glass-pill step-btn">+10</button>
             </div>
-            <div class="flex items-center justify-between gap-2 pt-1">
-                <button type="button" id="minute-modal-reset-btn" class="px-3 py-2.5 rounded-xl bg-white/5 text-xs font-semibold text-zinc-300">0 min</button>
+            <div class="flex items-center justify-between gap-2">
+                <button type="button" id="minute-modal-reset-btn" class="btn-ghost btn-sm">0 min</button>
                 <div class="flex gap-2">
-                    <button type="button" id="minute-modal-cancel-btn" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-white/5 text-zinc-300">Annuler</button>
-                    <button type="button" id="minute-modal-save-btn" class="px-4 py-2.5 rounded-xl text-xs font-bold btn-cinema text-white">Enregistrer</button>
+                    <button type="button" id="minute-modal-cancel-btn" class="btn-ghost btn-sm">Annuler</button>
+                    <button type="button" id="minute-modal-save-btn" class="btn-cinema btn-primary btn-sm">Enregistrer</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Calendrier des prochaines sorties Modal (v5) -->
+    <div id="calendar-modal" class="modal-backdrop modal-z-mid hidden">
+        <div class="modal-panel glass-card space-y-3.5">
+            <div class="flex items-center justify-between gap-2 shrink-0">
+                <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+                    <svg class="ic ic-md text-sky"><use href="#ic-calendar"></use></svg>
+                    <span>Prochaines sorties</span>
+                </h3>
+                <button type="button" id="close-calendar-btn" aria-label="Fermer le calendrier" class="btn-icon-round">
+                    <svg class="ic ic-sm"><use href="#ic-x"></use></svg>
+                </button>
+            </div>
+            <div class="grid-2 shrink-0">
+                <button type="button" id="calendar-refresh-btn" class="btn-secondary btn-sm w-full">
+                    <svg class="ic ic-xs"><use href="#ic-refresh"></use></svg> Actualiser TVMaze
+                </button>
+                <button type="button" id="calendar-export-ics-btn" class="btn-cinema btn-primary btn-sm w-full">
+                    <svg class="ic ic-xs"><use href="#ic-download"></use></svg> Exporter (.ics)
+                </button>
+            </div>
+            <div id="calendar-status" class="text-xs text-muted text-center hidden"></div>
+            <div id="calendar-list" class="modal-panel-scroll no-scrollbar space-y-3"></div>
+        </div>
+    </div>
+
+    <!-- Mode "Qu'est-ce qu'on regarde ce soir ?" Modal (v5) -->
+    <div id="tonight-modal" class="modal-backdrop modal-z-mid hidden">
+        <div class="modal-panel glass-card space-y-3.5">
+            <div class="flex items-center justify-between gap-2 shrink-0">
+                <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+                    <svg class="ic ic-md text-amber"><use href="#ic-dice"></use></svg>
+                    <span>Ce soir, on regarde quoi ?</span>
+                </h3>
+                <button type="button" id="close-tonight-btn" aria-label="Fermer" class="btn-icon-round">
+                    <svg class="ic ic-sm"><use href="#ic-x"></use></svg>
+                </button>
+            </div>
+            <div class="grid-2 shrink-0">
+                <div>
+                    <label for="tonight-status" class="field-label">Statut</label>
+                    <select id="tonight-status" class="field field-compact">
+                        <option value="both">En cours + À voir</option>
+                        <option value="En cours">En cours uniquement</option>
+                        <option value="À voir">À voir uniquement</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="tonight-duration" class="field-label">Temps dispo</label>
+                    <select id="tonight-duration" class="field field-compact">
+                        <option value="any">Peu importe</option>
+                        <option value="35">≤ 35 min</option>
+                        <option value="55">≤ 55 min</option>
+                        <option value="60">60 min+</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="tonight-mode" class="field-label">Avec qui ?</label>
+                    <select id="tonight-mode" class="field field-compact">
+                        <option value="all">Tous modes</option>
+                        <option value="Solo">Solo</option>
+                        <option value="À deux">À deux</option>
+                        <option value="En famille">En famille</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="tonight-platform" class="field-label">Plateforme</label>
+                    <select id="tonight-platform" class="field field-compact">
+                        <option value="all">Toutes</option>
+                        <option value="Netflix">Netflix</option>
+                        <option value="Prime Video">Prime Video</option>
+                        <option value="Disney+">Disney+</option>
+                        <option value="Apple TV+">Apple TV+</option>
+                        <option value="Canal+">Canal+</option>
+                        <option value="Max">Max</option>
+                        <option value="Autre">Autre</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 shrink-0">
+                <span id="tonight-count" class="text-xs text-muted font-semibold">0 série compatible</span>
+                <button type="button" id="tonight-roll-btn" class="btn-cinema btn-primary btn-sm">
+                    <svg class="ic ic-sm"><use href="#ic-dice"></use></svg> Tirer au sort
+                </button>
+            </div>
+            <div class="modal-panel-scroll no-scrollbar space-y-3">
+                <div id="tonight-pick-box" class="hidden"></div>
+                <div id="tonight-matches-list" class="space-y-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mon bilan séries (Wrapped) Modal (v5) -->
+    <div id="wrapped-modal" class="modal-backdrop modal-z-mid hidden">
+        <div class="modal-panel glass-card space-y-3.5">
+            <div class="flex items-center justify-between gap-2 shrink-0">
+                <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+                    <svg class="ic ic-md text-accent"><use href="#ic-chart"></use></svg>
+                    <span>Mon bilan séries</span>
+                </h3>
+                <button type="button" id="close-wrapped-btn" aria-label="Fermer le bilan" class="btn-icon-round">
+                    <svg class="ic ic-sm"><use href="#ic-x"></use></svg>
+                </button>
+            </div>
+            <div class="flex items-center justify-between gap-2 shrink-0">
+                <select id="wrapped-year-select" aria-label="Année du bilan" class="field field-compact" style="width: auto; min-width: 130px;"></select>
+                <button type="button" id="wrapped-export-png-btn" class="btn-cinema btn-primary btn-sm">
+                    <svg class="ic ic-xs"><use href="#ic-download"></use></svg> Carte PNG
+                </button>
+            </div>
+            <div id="wrapped-content" class="modal-panel-scroll no-scrollbar space-y-3.5"></div>
+        </div>
+    </div>
+
+    <!-- Transfert rapide sans serveur Modal (v5) -->
+    <div id="transfer-modal" class="modal-backdrop modal-z-mid hidden">
+        <div class="modal-panel glass-card space-y-3.5">
+            <div class="flex items-center justify-between gap-2 shrink-0">
+                <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+                    <svg class="ic ic-md text-accent"><use href="#ic-qr"></use></svg>
+                    <span>Transfert rapide</span>
+                </h3>
+                <button type="button" id="close-transfer-btn" aria-label="Fermer" class="btn-icon-round">
+                    <svg class="ic ic-sm"><use href="#ic-x"></use></svg>
+                </button>
+            </div>
+            <div class="modal-panel-scroll no-scrollbar space-y-3.5">
+                <div class="card-sub space-y-2">
+                    <h4 class="text-xs font-bold text-white">Envoyer ma liste (format compact)</h4>
+                    <p class="text-2xs text-muted">Copiez ce code ou ce lien pour transférer vos séries, progressions, notes, tags et minutes d'arrêt vers un autre appareil.</p>
+                    <textarea id="transfer-export-code" rows="3" readonly class="field mono-textarea" placeholder="Appuyez sur Générer"></textarea>
+                    <div class="grid-2">
+                        <button type="button" id="transfer-copy-code-btn" class="btn-secondary btn-sm w-full">
+                            <svg class="ic ic-xs"><use href="#ic-copy"></use></svg> Copier le code
+                        </button>
+                        <button type="button" id="transfer-copy-link-btn" class="btn-cinema btn-primary btn-sm w-full">
+                            <svg class="ic ic-xs"><use href="#ic-share"></use></svg> Copier le lien
+                        </button>
+                    </div>
+                </div>
+                <div class="card-sub space-y-2">
+                    <h4 class="text-xs font-bold text-white">Recevoir un transfert</h4>
+                    <textarea id="transfer-import-code" rows="3" class="field mono-textarea" placeholder="Collez ici le code reçu depuis votre autre appareil..."></textarea>
+                    <button type="button" id="transfer-import-btn" class="btn-cinema btn-primary btn-sm w-full">Importer ce code</button>
                 </div>
             </div>
         </div>
     </div>
 
     <!-- Rank Up Modal -->
-    <div id="rankup-modal" class="fixed inset-0 z-[98] bg-black/85 hidden items-center justify-center p-4">
-        <div class="modal-panel glass-card rounded-3xl max-w-sm w-full p-6 text-center border border-amber-400/30">
-            <span class="inline-block px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 text-[10px] font-extrabold uppercase tracking-widest mb-3">Nouveau Statut !</span>
-            <div id="rankup-icon-box" class="w-16 h-16 rounded-2xl mx-auto mb-3 btn-cinema text-white flex items-center justify-center text-3xl"><i class="ph-fill ph-crown"></i></div>
+    <div id="rankup-modal" class="modal-backdrop modal-z-high hidden">
+        <div class="modal-panel glass-card rankup-card text-center space-y-3">
+            <div><span class="badge badge-amber uppercase">Nouveau Statut !</span></div>
+            <div id="rankup-icon-box" class="rank-icon-big btn-cinema">
+                <svg class="ic ic-xl ic-fill"><use href="#ic-crown"></use></svg>
+            </div>
             <h3 id="rankup-title" class="text-xl font-extrabold text-white">Statut débloqué</h3>
-            <p id="rankup-points" class="text-xs font-bold text-amber-300 mt-1">0 points</p>
-            <button type="button" id="rankup-close-btn" class="mt-5 w-full py-3 rounded-2xl btn-cinema text-white font-bold text-sm">Continuer</button>
+            <p id="rankup-points" class="text-xs font-bold text-amber">0 points</p>
+            <button type="button" id="rankup-close-btn" class="btn-cinema btn-primary w-full mt-2">Continuer</button>
         </div>
     </div>
 
     <!-- Install Guide Modal -->
-    <div id="install-guide-modal" class="fixed inset-0 z-[96] bg-black/85 hidden items-center justify-center p-4">
-        <div class="modal-panel glass-card rounded-3xl max-w-sm w-full p-6 space-y-4">
+    <div id="install-guide-modal" class="modal-backdrop modal-z-high hidden">
+        <div class="modal-panel glass-card space-y-4">
             <h3 class="text-base font-extrabold text-white">Ajouter à l'écran d'accueil</h3>
-            <div id="install-guide-steps" class="space-y-2 text-xs text-zinc-300 leading-relaxed"></div>
-            <button type="button" id="ok-install-guide-btn" class="w-full py-3 rounded-2xl btn-cinema text-white font-bold text-xs">J'ai compris</button>
+            <div id="install-guide-steps" class="space-y-2 text-xs text-soft"></div>
+            <button type="button" id="ok-install-guide-btn" class="btn-cinema btn-primary w-full btn-sm">J'ai compris</button>
+        </div>
+    </div>
+
+    <!-- Droits & Mentions Modal (v5) -->
+    <div id="legal-modal" class="modal-backdrop modal-z-high hidden">
+        <div class="modal-panel glass-card space-y-3.5">
+            <div class="flex items-center justify-between gap-2 shrink-0">
+                <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+                    <svg class="ic ic-md text-accent"><use href="#ic-copyright"></use></svg>
+                    <span>Droits & Mentions</span>
+                </h3>
+                <button type="button" id="close-legal-x-btn" aria-label="Fermer les mentions" class="btn-icon-round">
+                    <svg class="ic ic-sm"><use href="#ic-x"></use></svg>
+                </button>
+            </div>
+            <div class="modal-panel-scroll no-scrollbar space-y-2.5 text-xs text-soft">
+                <div class="card-sub space-y-1">
+                    <h4 class="font-bold text-white">1. Droits d'auteur</h4>
+                    <p>© 2026 Suivi Séries (v5) — Tous droits réservés. Le code, l'interface, les icônes et la conception de cette application sont protégés. Toute reproduction, redistribution ou utilisation commerciale sans autorisation préalable est interdite.</p>
+                </div>
+                <div class="card-sub space-y-1">
+                    <h4 class="font-bold text-white">2. Données & API tierces</h4>
+                    <p>Le catalogue par défaut est fourni par <strong>TVMaze</strong> (données sous licence <em>CC BY-SA</em>).</p>
+                    <p>En cas d'utilisation de la clé optionnelle <strong>TMDB</strong> : <em>« Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB. »</em></p>
+                </div>
+                <div class="card-sub space-y-1">
+                    <h4 class="font-bold text-white">3. Marques & visuels</h4>
+                    <p>Les titres, affiches, résumés et noms de plateformes (Netflix, Prime Video, Disney+, Apple TV+, Canal+, Max) restent la propriété exclusive de leurs détenteurs respectifs.</p>
+                </div>
+                <div class="card-sub space-y-1">
+                    <h4 class="font-bold text-white">4. Confidentialité & Hors-ligne</h4>
+                    <p>Cette application fonctionne sans dépendance CDN externe. Toutes vos données (profils, séries, minutes d'arrêt, historique, tags, notes) restent stockées uniquement en local sur votre appareil. Aucune donnée personnelle n'est transmise ni vendue.</p>
+                </div>
+            </div>
+            <button type="button" id="ok-legal-btn" class="btn-cinema btn-primary w-full btn-sm shrink-0">Fermer</button>
         </div>
     </div>
 
     <!-- Local Profile Selector Screen -->
-    <div id="auth-screen" class="hidden min-h-screen flex-col justify-center px-5 py-10 max-w-md mx-auto w-full">
-        <div class="text-center mb-7">
-            <div class="w-16 h-16 rounded-2xl btn-cinema flex items-center justify-center mx-auto mb-3"><i class="ph-fill ph-film-slate text-3xl text-white"></i></div>
-            <h1 class="text-3xl font-extrabold text-white">Suivi Séries</h1>
-            <p class="text-sm text-zinc-400 mt-1">Version 4 — Votre vidéothèque locale rapide et autonome.</p>
+    <div id="auth-screen" class="auth-screen hidden">
+        <div class="text-center mb-3" style="margin-bottom: 24px;">
+            <div class="brand-badge btn-cinema">
+                <svg class="ic ic-xl"><use href="#ic-film"></use></svg>
+            </div>
+            <h1 class="text-2xl font-extrabold text-white">Suivi Séries</h1>
+            <p class="text-sm text-muted mt-1">Version 5 — 100 % autonome & hors-ligne.</p>
         </div>
-        <div class="glass-card rounded-3xl p-6 space-y-5">
+        <div class="glass-card card-pad space-y-5">
             <div id="existing-profiles-section" class="hidden space-y-2.5">
-                <h2 class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Profils sur cet appareil</h2>
+                <h2 class="text-2xs font-bold uppercase text-muted">Profils sur cet appareil</h2>
                 <div id="existing-profiles-list" class="space-y-2"></div>
             </div>
             <form id="profile-form" class="space-y-3">
-                <label for="profile-name-input" class="block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Créer ou ouvrir un profil local</label>
-                <input type="text" id="profile-name-input" required minlength="2" maxlength="32" placeholder="Votre pseudo (ex: Alex)" class="w-full bg-cinema-950 border border-white/10 rounded-xl py-3 px-4 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500">
-                <button type="submit" id="profile-submit-btn" class="w-full py-3.5 rounded-xl btn-cinema text-white font-bold text-sm flex items-center justify-center gap-2">
-                    <span>Ouvrir ce profil</span><i class="ph-bold ph-arrow-right"></i>
+                <label for="profile-name-input" class="field-label uppercase">Créer ou ouvrir un profil local</label>
+                <input type="text" id="profile-name-input" required minlength="2" maxlength="32" placeholder="Votre pseudo (ex: Alex)" class="field">
+                <button type="submit" id="profile-submit-btn" class="btn-cinema btn-primary btn-lg w-full">
+                    <span>Ouvrir ce profil</span>
+                    <svg class="ic ic-sm"><use href="#ic-arrow-right"></use></svg>
                 </button>
             </form>
-            <button type="button" id="guest-auth-btn" class="w-full py-3 rounded-xl glass-pill text-xs font-semibold text-zinc-200 flex items-center justify-center gap-2">
-                <i class="ph-bold ph-user text-indigo-400 nav-active-icon"></i><span>Continuer en Mode Invité</span>
+            <button type="button" id="guest-auth-btn" class="btn-secondary w-full">
+                <svg class="ic ic-sm text-accent"><use href="#ic-user"></use></svg>
+                <span>Continuer en Mode Invité</span>
             </button>
-            <p class="text-[11px] text-zinc-500 text-center leading-relaxed">
-                Vos données restent stockées localement sur cet appareil (aucun mot de passe requis). Utilisez l'export/import JSON pour sauvegarder ou transférer votre liste.
+            <p class="text-2xs text-dim text-center">
+                Données stockées localement sur cet appareil (aucun mot de passe requis). Export JSON et transfert rapide disponibles dans Profil.
             </p>
         </div>
+        <footer class="app-footer space-y-1">
+            <p>© 2026 Suivi Séries (v5) • Tous droits réservés</p>
+            <button type="button" onclick="openLegalModal()" class="link-btn text-2xs">Droits & mentions</button>
+        </footer>
     </div>
 
     <!-- Main App Shell -->
-    <div id="app-shell" class="hidden flex-col min-h-screen max-w-md mx-auto w-full pb-28">
-        <header class="safe-top px-5 pt-4 pb-3 flex items-center justify-between gap-3 sticky top-0 z-30 bg-cinema-950/95 border-b border-white/5">
+    <div id="app-shell" class="app-shell hidden flex-col">
+        <header class="app-header">
             <div class="min-w-0">
-                <p id="greeting-text" class="text-[11px] text-zinc-400">Bonjour,</p>
+                <p id="greeting-text" class="text-2xs text-muted">Bonjour,</p>
                 <h2 id="header-user-name" class="text-base font-extrabold text-white truncate">Cinéphile</h2>
             </div>
-            <button type="button" onclick="switchTab('profile')" class="glass-pill rounded-full py-1.5 pl-2 pr-3 flex items-center gap-2 shrink-0">
-                <div id="header-rank-icon" class="w-6 h-6 rounded-full bg-zinc-700/70 text-amber-300 flex items-center justify-center text-xs"><i class="ph-fill ph-popcorn"></i></div>
-                <div class="text-left leading-tight">
-                    <span id="header-rank-title" class="block text-[10px] font-extrabold text-white">Spectateur Curieux</span>
-                    <span id="header-rank-points" class="block text-[9px] font-bold text-amber-400">0 pts</span>
+            <button type="button" onclick="switchTab('profile')" class="glass-pill rank-chip">
+                <div id="header-rank-icon" class="rank-chip-icon">
+                    <svg class="ic ic-sm"><use href="#ic-popcorn"></use></svg>
+                </div>
+                <div class="text-left" style="line-height: 1.15;">
+                    <span id="header-rank-title" class="text-2xs font-extrabold text-white" style="display: block;">Spectateur Curieux</span>
+                    <span id="header-rank-points" class="text-2xs font-bold text-amber" style="display: block;">0 pts</span>
                 </div>
             </button>
         </header>
 
         <!-- VIEW 1: EN COURS -->
-        <main id="view-watching" class="px-5 pt-4 space-y-5 flex-1">
-            <div class="grid grid-cols-2 gap-2.5">
-                <div class="glass-card rounded-2xl p-3 flex items-center justify-between">
+        <main id="view-watching" class="view-main space-y-4">
+            <div class="grid-2">
+                <div class="glass-card stat-card">
                     <div>
-                        <span class="block text-[10px] text-zinc-400">En cours</span>
-                        <span id="stat-watching" class="block text-lg font-extrabold text-white">0</span>
+                        <span class="text-2xs text-muted" style="display: block;">En cours</span>
+                        <span id="stat-watching" class="text-lg font-extrabold text-white">0</span>
                     </div>
-                    <i class="ph-fill ph-play-circle text-xl text-indigo-400 nav-active-icon opacity-80"></i>
+                    <svg class="ic ic-lg text-accent"><use href="#ic-play"></use></svg>
                 </div>
-                <div class="glass-card rounded-2xl p-3 flex items-center justify-between">
+                <div class="glass-card stat-card">
                     <div>
-                        <span class="block text-[10px] text-zinc-400">Épisodes vus</span>
-                        <span id="stat-episodes" class="block text-lg font-extrabold text-indigo-400 nav-active-icon">0</span>
+                        <span class="text-2xs text-muted" style="display: block;">Épisodes vus</span>
+                        <span id="stat-episodes" class="text-lg font-extrabold text-accent">0</span>
                     </div>
-                    <i class="ph-fill ph-check-circle text-xl text-indigo-400 nav-active-icon opacity-80"></i>
+                    <svg class="ic ic-lg text-accent"><use href="#ic-check"></use></svg>
                 </div>
-                <div class="glass-card rounded-2xl p-3 flex items-center justify-between">
+                <div class="glass-card stat-card">
                     <div>
-                        <span class="block text-[10px] text-zinc-400">Terminées</span>
-                        <span id="stat-completed" class="block text-lg font-extrabold text-emerald-400">0</span>
+                        <span class="text-2xs text-muted" style="display: block;">Terminées</span>
+                        <span id="stat-completed" class="text-lg font-extrabold text-emerald">0</span>
                     </div>
-                    <i class="ph-fill ph-trophy text-xl text-emerald-400 opacity-80"></i>
+                    <svg class="ic ic-lg text-emerald"><use href="#ic-trophy"></use></svg>
                 </div>
-                <div class="glass-card rounded-2xl p-3 flex items-center justify-between">
+                <div class="glass-card stat-card">
                     <div>
-                        <span class="block text-[10px] text-zinc-400">Temps vu</span>
-                        <span id="stat-watchtime" class="block text-lg font-extrabold text-amber-300">0 min</span>
+                        <span class="text-2xs text-muted" style="display: block;">Temps vu</span>
+                        <span id="stat-watchtime" class="text-lg font-extrabold text-amber">0 min</span>
                     </div>
-                    <i class="ph-fill ph-clock text-xl text-amber-300 opacity-80"></i>
+                    <svg class="ic ic-lg text-amber"><use href="#ic-clock"></use></svg>
                 </div>
             </div>
 
+            <!-- Barre d'outils rapide v5 -->
+            <div class="quick-tools">
+                <button type="button" id="open-calendar-btn" class="glass-card quick-tool-btn">
+                    <svg class="ic ic-sm text-sky"><use href="#ic-calendar"></use></svg> Sorties
+                </button>
+                <button type="button" id="open-tonight-btn" class="glass-card quick-tool-btn">
+                    <svg class="ic ic-sm text-amber"><use href="#ic-dice"></use></svg> Ce soir ?
+                </button>
+                <button type="button" id="open-wrapped-btn" class="glass-card quick-tool-btn">
+                    <svg class="ic ic-sm text-accent"><use href="#ic-chart"></use></svg> Mon bilan
+                </button>
+            </div>
+
             <section id="hero-resume-container" class="hidden space-y-2.5">
-                <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-                    <i class="ph-fill ph-play-circle text-indigo-400 text-base nav-active-icon"></i> À reprendre maintenant
+                <h3 class="text-xs font-bold uppercase text-muted flex items-center gap-1.5">
+                    <svg class="ic ic-sm text-accent"><use href="#ic-play"></use></svg> À reprendre maintenant
                 </h3>
                 <div id="hero-resume-card"></div>
             </section>
 
             <section class="space-y-2.5">
-                <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-400">Vos séries en cours</h3>
-                <div id="watching-list" class="space-y-3"></div>
+                <h3 class="text-xs font-bold uppercase text-muted">Vos séries en cours</h3>
+                <div id="watching-list" class="space-y-2.5"></div>
             </section>
 
             <section id="uptodate-section" class="hidden space-y-2.5">
-                <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-                    <i class="ph-fill ph-hourglass-medium text-sky-400 text-base"></i> À jour • En attente de sortie
+                <h3 class="text-xs font-bold uppercase text-muted flex items-center gap-1.5">
+                    <svg class="ic ic-sm text-sky"><use href="#ic-hourglass"></use></svg> À jour • En attente de sortie
                 </h3>
                 <div id="uptodate-list" class="space-y-2.5"></div>
             </section>
         </main>
 
         <!-- VIEW 2: MA LISTE -->
-        <main id="view-library" class="hidden px-5 pt-4 space-y-3.5 flex-1">
-            <div class="flex items-center justify-between">
+        <main id="view-library" class="view-main hidden space-y-3.5">
+            <div class="flex items-center justify-between gap-2">
                 <h2 class="text-xl font-extrabold text-white">Ma Vidéothèque</h2>
-                <span id="library-total-badge" class="px-2.5 py-1 rounded-full glass-pill text-xs font-bold text-zinc-300">0 série</span>
+                <span id="library-total-badge" class="badge badge-neutral">0 série</span>
             </div>
-            <input type="text" id="library-search-input" placeholder="Filtrer dans ma liste..." class="w-full bg-cinema-900 border border-white/10 rounded-2xl py-2.5 px-4 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500">
-            <div id="library-filters" class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
-                <button type="button" data-filter="all" class="filter-pill active px-3.5 py-2 rounded-full text-xs font-bold btn-cinema text-white whitespace-nowrap">Toutes</button>
-                <button type="button" data-filter="En cours" class="filter-pill px-3.5 py-2 rounded-full text-xs font-semibold glass-pill text-zinc-300 whitespace-nowrap">En cours</button>
-                <button type="button" data-filter="À jour" class="filter-pill px-3.5 py-2 rounded-full text-xs font-semibold glass-pill text-zinc-300 whitespace-nowrap">À jour</button>
-                <button type="button" data-filter="À voir" class="filter-pill px-3.5 py-2 rounded-full text-xs font-semibold glass-pill text-zinc-300 whitespace-nowrap">À voir</button>
-                <button type="button" data-filter="En pause" class="filter-pill px-3.5 py-2 rounded-full text-xs font-semibold glass-pill text-zinc-300 whitespace-nowrap">En pause</button>
-                <button type="button" data-filter="Terminée" class="filter-pill px-3.5 py-2 rounded-full text-xs font-semibold glass-pill text-zinc-300 whitespace-nowrap">Terminées</button>
+            <input type="text" id="library-search-input" placeholder="Filtrer dans ma liste..." class="field field-compact" style="padding: 10px 13px; font-size: 12.5px;">
+            <div id="library-filters" class="scroll-x no-scrollbar">
+                <button type="button" data-filter="all" class="filter-pill pill-btn btn-cinema">Toutes</button>
+                <button type="button" data-filter="En cours" class="filter-pill pill-btn glass-pill">En cours</button>
+                <button type="button" data-filter="À jour" class="filter-pill pill-btn glass-pill">À jour</button>
+                <button type="button" data-filter="À voir" class="filter-pill pill-btn glass-pill">À voir</button>
+                <button type="button" data-filter="En pause" class="filter-pill pill-btn glass-pill">En pause</button>
+                <button type="button" data-filter="Terminée" class="filter-pill pill-btn glass-pill">Terminées</button>
             </div>
-            <div class="grid grid-cols-3 gap-2">
-                <select id="library-sort" aria-label="Trier la liste" class="w-full bg-cinema-900 border border-white/10 rounded-xl px-2 py-2 text-[11px] font-semibold text-zinc-200 focus:outline-none focus:border-indigo-500">
+            <div class="grid-2">
+                <select id="library-sort" aria-label="Trier la liste" class="field field-compact">
                     <option value="recent">Récemment vues</option>
                     <option value="title">Titre A–Z</option>
                     <option value="progress">Progression</option>
                     <option value="rating">Ma note</option>
                 </select>
-                <select id="library-platform-filter" aria-label="Filtrer par plateforme" class="w-full bg-cinema-900 border border-white/10 rounded-xl px-2 py-2 text-[11px] font-semibold text-zinc-200 focus:outline-none focus:border-indigo-500">
-                    <option value="all">Toutes plat.</option>
+                <select id="library-tag-filter" aria-label="Filtrer par collection ou tag" class="field field-compact">
+                    <option value="all">Tous les tags</option>
+                </select>
+                <select id="library-platform-filter" aria-label="Filtrer par plateforme" class="field field-compact">
+                    <option value="all">Toutes plateformes</option>
                     <option value="Netflix">Netflix</option>
                     <option value="Prime Video">Prime Video</option>
                     <option value="Disney+">Disney+</option>
@@ -245,7 +608,7 @@
                     <option value="Max">Max</option>
                     <option value="Autre">Autre</option>
                 </select>
-                <select id="library-mode-filter" aria-label="Filtrer par mode" class="w-full bg-cinema-900 border border-white/10 rounded-xl px-2 py-2 text-[11px] font-semibold text-zinc-200 focus:outline-none focus:border-indigo-500">
+                <select id="library-mode-filter" aria-label="Filtrer par mode" class="field field-compact">
                     <option value="all">Tous modes</option>
                     <option value="Solo">Solo</option>
                     <option value="À deux">À deux</option>
@@ -255,49 +618,73 @@
             <div id="library-list"></div>
         </main>
 
-        <!-- VIEW 3: AJOUTER -->
-        <main id="view-add" class="hidden px-5 pt-4 space-y-4 flex-1">
+        <!-- VIEW 3: POUR VOUS -->
+        <main id="view-discover" class="view-main hidden space-y-3.5">
+            <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <h2 class="text-xl font-extrabold text-white flex items-center gap-2">
+                        <svg class="ic ic-md text-amber"><use href="#ic-sparkle"></use></svg> Pour vous
+                    </h2>
+                    <p class="text-xs text-muted mt-0.5">Adaptées à vos genres favoris. Touchez pour lire le pitch.</p>
+                </div>
+                <button type="button" id="discover-refresh-btn" class="btn-secondary btn-sm shrink-0">
+                    <svg class="ic ic-xs"><use href="#ic-refresh"></use></svg> Actualiser
+                </button>
+            </div>
+            <div id="discover-genres-bar" class="scroll-x no-scrollbar"></div>
+            <div id="discover-status" class="hidden text-center text-xs text-muted"></div>
+            <div id="discover-list" class="space-y-3"></div>
+        </main>
+
+        <!-- VIEW 4: AJOUTER -->
+        <main id="view-add" class="view-main hidden space-y-4">
             <div class="flex items-start justify-between gap-2">
                 <div>
                     <h2 class="text-xl font-extrabold text-white">Ajouter une série</h2>
-                    <p class="text-xs text-zinc-400 mt-0.5">Recherchez dans le catalogue ou saisissez manuellement.</p>
+                    <p class="text-xs text-muted mt-0.5">Recherchez dans le catalogue ou ajoutez manuellement.</p>
                 </div>
-                <span id="add-source-badge" class="px-2 py-1 rounded-full glass-pill text-[10px] font-bold text-indigo-300 shrink-0">TVMaze</span>
+                <span id="add-source-badge" class="badge badge-accent shrink-0">TVMaze</span>
             </div>
-            <div class="grid grid-cols-2 gap-1.5 p-1 bg-cinema-900 rounded-2xl border border-white/5">
-                <button type="button" id="mode-auto-btn" class="py-2.5 px-3 rounded-xl text-xs font-bold btn-cinema text-white flex items-center justify-center gap-1.5"><i class="ph-bold ph-magnifying-glass"></i> Recherche Auto</button>
-                <button type="button" id="mode-manual-btn" class="py-2.5 px-3 rounded-xl text-xs font-bold text-zinc-400 flex items-center justify-center gap-1.5"><i class="ph-bold ph-pencil-simple"></i> Ajout Manuel</button>
+            <div class="segmented">
+                <button type="button" id="mode-auto-btn" class="segmented-btn btn-cinema">
+                    <svg class="ic ic-sm"><use href="#ic-search"></use></svg> Recherche Auto
+                </button>
+                <button type="button" id="mode-manual-btn" class="segmented-btn">
+                    <svg class="ic ic-sm"><use href="#ic-pencil"></use></svg> Ajout Manuel
+                </button>
             </div>
-            <div id="add-auto-section" class="space-y-4">
-                <div class="relative">
-                    <input type="text" id="tvmaze-search-input" placeholder="Ex: Severance, Stranger Things, The Bear..." class="w-full bg-cinema-900 border border-white/10 rounded-2xl py-3.5 pl-4 pr-10 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500">
-                    <button type="button" id="clear-search-btn" aria-label="Effacer la recherche" class="hidden absolute right-3 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-white/10 text-zinc-300 flex items-center justify-center"><i class="ph-bold ph-x text-xs"></i></button>
+            <div id="add-auto-section" class="space-y-3.5">
+                <div class="field-search-wrap">
+                    <input type="text" id="tvmaze-search-input" placeholder="Ex: Severance, Stranger Things, The Bear..." class="field" style="padding-right: 44px;">
+                    <button type="button" id="clear-search-btn" aria-label="Effacer la recherche" class="field-search-clear hidden">
+                        <svg class="ic ic-xs"><use href="#ic-x"></use></svg>
+                    </button>
                 </div>
-                <div id="search-status" class="glass-card rounded-3xl p-6 text-center text-xs text-zinc-400 space-y-1.5">
-                    <p class="font-semibold text-zinc-200 text-sm">Recherche instantanée</p>
-                    <p>Tapez le titre d'une série pour importer automatiquement son affiche, ses saisons, ses épisodes, leurs durées et leurs résumés.</p>
+                <div id="search-status" class="glass-card card-pad text-center text-xs text-muted space-y-1.5">
+                    <p class="font-semibold text-soft text-sm">Recherche instantanée</p>
+                    <p>Importez automatiquement affiche, saisons, épisodes, durées, dates de sortie et résumés.</p>
                 </div>
                 <div id="search-results" class="space-y-3"></div>
             </div>
             <div id="add-manual-section" class="hidden">
-                <form id="manual-add-form" class="glass-card rounded-3xl p-5 space-y-4">
-                    <input type="text" id="manual-title" required placeholder="Titre de la série *" class="w-full bg-cinema-950 border border-white/10 rounded-xl py-3 px-3.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500">
-                    <div class="grid grid-cols-3 gap-2.5">
+                <form id="manual-add-form" class="glass-card card-pad space-y-3.5">
+                    <input type="text" id="manual-title" required placeholder="Titre de la série *" class="field">
+                    <div class="grid-3">
                         <div>
-                            <label for="manual-season" class="block text-[11px] text-zinc-300 mb-1">Saison</label>
-                            <input type="number" id="manual-season" min="1" value="1" required class="w-full bg-cinema-950 border border-white/10 rounded-xl py-2.5 px-3 text-sm text-white">
+                            <label for="manual-season" class="field-label">Saison</label>
+                            <input type="number" id="manual-season" min="1" value="1" required class="field">
                         </div>
                         <div>
-                            <label for="manual-episode" class="block text-[11px] text-zinc-300 mb-1">Épisode</label>
-                            <input type="number" id="manual-episode" min="1" value="1" required class="w-full bg-cinema-950 border border-white/10 rounded-xl py-2.5 px-3 text-sm text-white">
+                            <label for="manual-episode" class="field-label">Épisode</label>
+                            <input type="number" id="manual-episode" min="1" value="1" required class="field">
                         </div>
                         <div>
-                            <label for="manual-runtime" class="block text-[11px] text-zinc-300 mb-1">Durée (min)</label>
-                            <input type="number" id="manual-runtime" min="1" max="300" placeholder="45" class="w-full bg-cinema-950 border border-white/10 rounded-xl py-2.5 px-3 text-sm text-white placeholder-zinc-500">
+                            <label for="manual-runtime" class="field-label">Durée (min)</label>
+                            <input type="number" id="manual-runtime" min="1" max="300" placeholder="45" class="field">
                         </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-3">
-                        <select id="manual-platform" class="w-full bg-cinema-950 border border-white/10 rounded-xl py-2.5 px-3 text-xs font-semibold text-white">
+                    <div class="grid-2">
+                        <select id="manual-platform" aria-label="Plateforme" class="field">
                             <option value="Netflix">Netflix</option>
                             <option value="Prime Video">Prime Video</option>
                             <option value="Disney+">Disney+</option>
@@ -306,260 +693,315 @@
                             <option value="Max">Max</option>
                             <option value="Autre">Autre</option>
                         </select>
-                        <select id="manual-mode" class="w-full bg-cinema-950 border border-white/10 rounded-xl py-2.5 px-3 text-xs font-semibold text-white">
+                        <select id="manual-mode" aria-label="Mode" class="field">
                             <option value="Solo">Solo</option>
                             <option value="À deux">À deux</option>
                             <option value="En famille">En famille</option>
                         </select>
                     </div>
-                    <textarea id="manual-notes" rows="2" placeholder="Mémo personnel (optionnel)" class="w-full bg-cinema-950 border border-white/10 rounded-xl p-3 text-xs text-white placeholder-zinc-500"></textarea>
-                    <button type="submit" class="w-full py-3.5 rounded-xl btn-cinema text-white font-bold text-sm">Ajouter à ma liste</button>
+                    <div>
+                        <label class="field-label">Affiche personnalisée (optionnel)</label>
+                        <label class="btn-secondary btn-sm file-label w-full">
+                            <svg class="ic ic-sm"><use href="#ic-camera"></use></svg>
+                            <span id="manual-poster-label">Choisir une image locale</span>
+                            <input type="file" id="manual-poster-input" accept="image/*" class="hidden">
+                        </label>
+                    </div>
+                    <textarea id="manual-notes" rows="2" placeholder="Mémo personnel (optionnel)" class="field"></textarea>
+                    <button type="submit" class="btn-cinema btn-primary btn-lg w-full">Ajouter à ma liste</button>
                 </form>
             </div>
         </main>
 
-        <!-- VIEW 4: POUR VOUS -->
-        <main id="view-discover" class="hidden px-5 pt-4 space-y-4 flex-1">
-            <div class="flex items-center justify-between gap-2">
-                <div>
-                    <h2 class="text-xl font-extrabold text-white flex items-center gap-2"><i class="ph-fill ph-sparkle text-amber-400"></i> Pour vous</h2>
-                    <p class="text-xs text-zinc-400 mt-0.5">Suggestions adaptées à vos goûts. Touchez une carte pour lire le pitch.</p>
-                </div>
-                <button type="button" id="discover-refresh-btn" class="px-3 py-2 rounded-xl glass-pill text-xs font-bold text-zinc-200 flex items-center gap-1.5 shrink-0">
-                    <i class="ph-bold ph-arrows-clockwise"></i> Actualiser
-                </button>
-            </div>
-            <div id="discover-genres-bar" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
-            <div id="discover-status" class="hidden text-center text-xs text-zinc-400 py-3"></div>
-            <div id="discover-list" class="space-y-3"></div>
-        </main>
-
         <!-- VIEW 5: PROFIL -->
-        <main id="view-profile" class="hidden px-5 pt-4 space-y-4 flex-1">
-            <div class="glass-card rounded-3xl p-5 flex items-center gap-4">
-                <div id="profile-avatar-large" class="w-16 h-16 rounded-2xl btn-cinema flex items-center justify-center text-2xl font-extrabold text-white shrink-0">C</div>
+        <main id="view-profile" class="view-main hidden space-y-4">
+            <div class="glass-card card-pad flex items-center gap-4">
+                <div id="profile-avatar-large" class="avatar-lg btn-cinema">C</div>
                 <div class="min-w-0 flex-1">
                     <h2 id="profile-name" class="text-lg font-extrabold text-white truncate">Cinéphile</h2>
-                    <p id="profile-email" class="text-xs text-zinc-400 truncate">Profil local sur cet appareil</p>
+                    <p id="profile-email" class="text-xs text-muted truncate">Profil local sur cet appareil</p>
                 </div>
             </div>
 
-            <div class="glass-card rounded-3xl p-5 space-y-3.5">
-                <div class="flex items-center justify-between">
+            <div class="glass-card card-pad space-y-3">
+                <div class="flex items-center justify-between gap-2">
                     <div>
-                        <span class="text-[10px] font-bold uppercase text-zinc-400">Statut actuel</span>
+                        <span class="text-2xs font-bold uppercase text-muted">Statut actuel</span>
                         <h3 id="prof-rank-name" class="text-lg font-extrabold text-white">Spectateur Curieux</h3>
-                        <p id="prof-rank-next-label" class="text-xs text-indigo-300">Encore 100 pts</p>
+                        <p id="prof-rank-next-label" class="text-xs text-accent">Encore 100 pts</p>
                     </div>
                     <div class="text-right">
-                        <span id="prof-total-points" class="block text-2xl font-extrabold text-amber-400">0</span>
-                        <span class="text-[10px] text-zinc-400">Points</span>
+                        <span id="prof-total-points" class="text-2xl font-extrabold text-amber" style="display: block;">0</span>
+                        <span class="text-2xs text-muted">Points</span>
                     </div>
                 </div>
-                <div class="w-full h-2.5 bg-cinema-950 rounded-full overflow-hidden">
-                    <div id="prof-rank-bar" class="h-full bg-gradient-to-r from-indigo-500 to-amber-400 transition-all duration-300" style="width: 0%"></div>
+                <div class="progress-track progress-track-lg">
+                    <div id="prof-rank-bar" class="progress-fill-rank" style="width: 0%"></div>
                 </div>
-                <div class="grid grid-cols-4 gap-2 pt-1 text-center">
-                    <div class="bg-cinema-950/70 rounded-xl p-2">
-                        <span id="prof-stat-eps" class="block text-sm font-extrabold text-white">0</span>
-                        <span class="text-[9px] text-zinc-400">Épisodes</span>
+                <div class="grid-4">
+                    <div class="mini-stat">
+                        <span id="prof-stat-eps" class="text-sm font-extrabold text-white" style="display: block;">0</span>
+                        <span class="text-2xs text-muted">Épisodes</span>
                     </div>
-                    <div class="bg-cinema-950/70 rounded-xl p-2">
-                        <span id="prof-stat-seasons" class="block text-sm font-extrabold text-indigo-300">0</span>
-                        <span class="text-[9px] text-zinc-400">Saisons</span>
+                    <div class="mini-stat">
+                        <span id="prof-stat-seasons" class="text-sm font-extrabold text-accent" style="display: block;">0</span>
+                        <span class="text-2xs text-muted">Saisons</span>
                     </div>
-                    <div class="bg-cinema-950/70 rounded-xl p-2">
-                        <span id="prof-stat-shows" class="block text-sm font-extrabold text-emerald-400">0</span>
-                        <span class="text-[9px] text-zinc-400">Séries finies</span>
+                    <div class="mini-stat">
+                        <span id="prof-stat-shows" class="text-sm font-extrabold text-emerald" style="display: block;">0</span>
+                        <span class="text-2xs text-muted">Finies</span>
                     </div>
-                    <div class="bg-cinema-950/70 rounded-xl p-2">
-                        <span id="prof-stat-time" class="block text-sm font-extrabold text-amber-300">0 min</span>
-                        <span class="text-[9px] text-zinc-400">Temps vu</span>
+                    <div class="mini-stat">
+                        <span id="prof-stat-time" class="text-sm font-extrabold text-amber" style="display: block;">0 min</span>
+                        <span class="text-2xs text-muted">Temps</span>
                     </div>
                 </div>
             </div>
 
-            <div class="glass-card rounded-3xl p-5 space-y-3">
+            <div class="glass-card card-pad space-y-3">
                 <div class="flex items-center justify-between">
-                    <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-400">Couleur des menus</h3>
-                    <span id="current-theme-label" class="text-[11px] font-bold text-zinc-300">Indigo Cinéma</span>
+                    <h3 class="text-xs font-bold uppercase text-muted">Couleur des menus</h3>
+                    <span id="current-theme-label" class="text-xs font-bold text-soft">Indigo Cinéma</span>
                 </div>
-                <div id="theme-color-picker" class="grid grid-cols-6 gap-2.5"></div>
+                <div id="theme-color-picker" class="grid-6"></div>
             </div>
 
-            <div id="install-app-card" class="glass-card rounded-3xl p-5 space-y-3">
+            <div id="install-app-card" class="glass-card card-pad space-y-3">
                 <div class="flex items-center gap-3">
-                    <div class="w-11 h-11 rounded-2xl btn-cinema flex items-center justify-center text-white text-xl shrink-0"><i class="ph-fill ph-device-mobile-camera"></i></div>
+                    <div class="avatar-sm btn-cinema">
+                        <svg class="ic ic-md"><use href="#ic-mobile"></use></svg>
+                    </div>
                     <div>
                         <h3 class="text-sm font-extrabold text-white">Installer l'application</h3>
-                        <p id="install-app-subtitle" class="text-[11px] text-zinc-400">Ajoutez Suivi Séries sur votre écran d'accueil.</p>
+                        <p id="install-app-subtitle" class="text-xs text-muted">Ajoutez Suivi Séries sur votre écran d'accueil.</p>
                     </div>
                 </div>
-                <button type="button" id="install-home-btn" class="w-full py-3 px-4 rounded-2xl btn-cinema text-white font-bold text-xs flex items-center justify-center gap-2"><i class="ph-bold ph-download-simple text-base"></i><span>Installer sur l'écran d'accueil</span></button>
+                <button type="button" id="install-home-btn" class="btn-cinema btn-primary w-full btn-sm">
+                    <svg class="ic ic-sm"><use href="#ic-download"></use></svg>
+                    <span>Installer sur l'écran d'accueil</span>
+                </button>
             </div>
 
-            <div class="glass-card rounded-3xl p-5 space-y-3">
+            <div class="glass-card card-pad space-y-3">
+                <h3 class="text-sm font-extrabold text-white">Sauvegarde & Transfert</h3>
+                <div class="grid-2">
+                    <button type="button" id="export-data-btn" class="btn-secondary btn-sm w-full">
+                        <svg class="ic ic-xs"><use href="#ic-download"></use></svg> Exporter (.json)
+                    </button>
+                    <label class="btn-secondary btn-sm file-label w-full">
+                        <span>Importer (.json)</span>
+                        <input type="file" id="import-data-input" accept=".json,application/json" class="hidden">
+                    </label>
+                </div>
+                <button type="button" id="open-transfer-btn" class="btn-cinema btn-primary btn-sm w-full">
+                    <svg class="ic ic-sm"><use href="#ic-qr"></use></svg> Transfert rapide (Code / Lien)
+                </button>
+            </div>
+
+            <div class="glass-card card-pad space-y-3">
                 <h3 class="text-sm font-extrabold text-white">Partager l'application</h3>
-                <div class="grid grid-cols-2 gap-2.5">
-                    <button type="button" id="share-app-btn" class="py-3 px-3 rounded-2xl btn-cinema text-white font-bold text-xs flex items-center justify-center gap-1.5"><i class="ph-bold ph-paper-plane-tilt"></i><span>Envoyer</span></button>
-                    <button type="button" id="copy-link-btn" class="py-3 px-3 rounded-2xl glass-pill text-zinc-200 font-bold text-xs flex items-center justify-center gap-1.5"><i class="ph-bold ph-copy"></i><span>Copier le lien</span></button>
+                <div class="grid-2">
+                    <button type="button" id="share-app-btn" class="btn-cinema btn-primary btn-sm w-full">
+                        <svg class="ic ic-xs"><use href="#ic-share"></use></svg> Envoyer
+                    </button>
+                    <button type="button" id="copy-link-btn" class="btn-secondary btn-sm w-full">
+                        <svg class="ic ic-xs"><use href="#ic-copy"></use></svg> Copier le lien
+                    </button>
                 </div>
             </div>
 
-            <div class="glass-card rounded-3xl p-4 space-y-3">
-                <h4 class="text-xs font-bold text-white">Sauvegarde de vos données</h4>
-                <div class="grid grid-cols-2 gap-2">
-                    <button type="button" id="export-data-btn" class="py-2.5 px-3 rounded-xl glass-pill text-xs font-semibold text-zinc-200">Exporter (.json)</button>
-                    <label class="py-2.5 px-3 rounded-xl glass-pill text-xs font-semibold text-zinc-200 text-center cursor-pointer">Importer (.json)<input type="file" id="import-data-input" accept=".json,application/json" class="hidden"></label>
-                </div>
-            </div>
-
-            <details class="glass-card rounded-3xl overflow-hidden">
-                <summary class="p-4 flex items-center justify-between gap-2 cursor-pointer select-none">
+            <details class="glass-card accordion">
+                <summary>
                     <div class="flex items-center gap-2.5 min-w-0">
-                        <i class="ph-fill ph-translate text-indigo-400 nav-active-icon text-lg shrink-0"></i>
+                        <svg class="ic ic-md text-accent"><use href="#ic-globe"></use></svg>
                         <div class="min-w-0">
                             <h4 class="text-xs font-bold text-white">Source TMDB (optionnel — français natif)</h4>
-                            <p id="tmdb-status-label" class="text-[10px] text-zinc-400 truncate">Désactivé — TVMaze utilisé par défaut</p>
+                            <p id="tmdb-status-label" class="text-2xs text-muted truncate">Désactivé — TVMaze utilisé par défaut</p>
                         </div>
                     </div>
-                    <i class="ph-bold ph-caret-down text-zinc-400 details-chevron shrink-0"></i>
+                    <svg class="ic ic-sm details-chevron"><use href="#ic-chevron-down"></use></svg>
                 </summary>
-                <div class="px-4 pb-4 space-y-3 border-t border-white/5 pt-3">
-                    <p class="text-[11px] text-zinc-400 leading-relaxed">
-                        Totalement facultatif. Si vous disposez d'une clé API TMDB v3 gratuite, renseignez-la ici (stockée uniquement sur cet appareil) pour obtenir des titres, résumés et recommandations nativement en français.
+                <div class="accordion-body space-y-3">
+                    <p class="text-xs text-muted">
+                        Totalement facultatif. Renseignez une clé API TMDB v3 gratuite (stockée en local) pour des titres, résumés et recommandations nativement en français.
                     </p>
-                    <input type="text" id="tmdb-api-key-input" placeholder="Clé API TMDB v3" autocomplete="off" class="w-full bg-cinema-950 border border-white/10 rounded-xl py-2.5 px-3 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-indigo-500">
-                    <div class="grid grid-cols-2 gap-2">
-                        <button type="button" id="tmdb-save-btn" class="py-2 rounded-xl btn-cinema text-white text-xs font-bold">Enregistrer</button>
-                        <button type="button" id="tmdb-clear-btn" class="py-2 rounded-xl glass-pill text-zinc-300 text-xs font-semibold">Effacer</button>
+                    <input type="text" id="tmdb-api-key-input" placeholder="Clé API TMDB v3" autocomplete="off" class="field">
+                    <div class="grid-2">
+                        <button type="button" id="tmdb-save-btn" class="btn-cinema btn-primary btn-sm w-full">Enregistrer</button>
+                        <button type="button" id="tmdb-clear-btn" class="btn-secondary btn-sm w-full">Effacer</button>
                     </div>
                 </div>
             </details>
 
-            <button type="button" id="logout-btn" class="w-full py-3.5 rounded-2xl bg-rose-500/15 border border-rose-500/25 text-rose-300 font-bold text-sm">Changer de profil</button>
+            <button type="button" id="logout-btn" class="btn-danger w-full">Changer de profil</button>
+
+            <footer class="app-footer space-y-1">
+                <p>Suivi Séries v5 • © 2026 Tous droits réservés</p>
+                <button type="button" onclick="openLegalModal()" class="link-btn text-2xs">Consulter les droits et mentions légales</button>
+            </footer>
         </main>
     </div>
 
     <!-- Bottom Nav -->
-    <nav id="bottom-nav" class="hidden fixed bottom-5 left-4 right-4 z-40 max-w-md mx-auto">
-        <div class="glass-nav rounded-3xl grid grid-cols-5 h-16 px-1.5">
-            <button type="button" onclick="switchTab('watching')" id="nav-watching" class="nav-item active flex flex-col items-center justify-center gap-1 text-white"><i class="ph-fill ph-play-circle text-xl nav-active-icon"></i><span class="text-[9px] font-bold">En cours</span></button>
-            <button type="button" onclick="switchTab('library')" id="nav-library" class="nav-item flex flex-col items-center justify-center gap-1 text-zinc-500"><i class="ph ph-squares-four text-xl"></i><span class="text-[9px] font-medium">Ma Liste</span></button>
-            <button type="button" onclick="switchTab('discover')" id="nav-discover" class="nav-item flex flex-col items-center justify-center gap-1 text-zinc-500"><i class="ph ph-sparkle text-xl"></i><span class="text-[9px] font-medium">Pour vous</span></button>
-            <button type="button" onclick="switchTab('add')" id="nav-add" class="nav-item flex flex-col items-center justify-center gap-1 text-zinc-500"><i class="ph ph-plus-circle text-xl"></i><span class="text-[9px] font-medium">Ajouter</span></button>
-            <button type="button" onclick="switchTab('profile')" id="nav-profile" class="nav-item flex flex-col items-center justify-center gap-1 text-zinc-500"><i class="ph ph-user-circle text-xl"></i><span class="text-[9px] font-medium">Profil</span></button>
+    <nav id="bottom-nav" class="bottom-nav hidden">
+        <div class="glass-nav">
+            <button type="button" onclick="switchTab('watching')" id="nav-watching" class="nav-item active">
+                <svg class="ic ic-md"><use href="#ic-play"></use></svg><span>En cours</span>
+            </button>
+            <button type="button" onclick="switchTab('library')" id="nav-library" class="nav-item">
+                <svg class="ic ic-md"><use href="#ic-grid"></use></svg><span>Ma Liste</span>
+            </button>
+            <button type="button" onclick="switchTab('discover')" id="nav-discover" class="nav-item">
+                <svg class="ic ic-md"><use href="#ic-sparkle"></use></svg><span>Pour vous</span>
+            </button>
+            <button type="button" onclick="switchTab('add')" id="nav-add" class="nav-item">
+                <svg class="ic ic-md"><use href="#ic-plus"></use></svg><span>Ajouter</span>
+            </button>
+            <button type="button" onclick="switchTab('profile')" id="nav-profile" class="nav-item">
+                <svg class="ic ic-md"><use href="#ic-user"></use></svg><span>Profil</span>
+            </button>
         </div>
     </nav>
 
     <!-- DETAIL & EPISODES MODAL -->
-    <div id="detail-modal" class="fixed inset-0 z-50 bg-black/85 hidden flex-col justify-end sm:justify-center sm:p-4">
-        <div class="modal-panel bg-cinema-900 border-t sm:border border-white/10 rounded-t-3xl sm:rounded-3xl w-full max-w-xl mx-auto max-h-[93vh] flex flex-col overflow-hidden shadow-2xl">
-            <div class="relative h-40 bg-cinema-950 shrink-0 overflow-hidden">
-                <img id="detail-banner" src="" alt="" class="w-full h-full object-cover opacity-35">
-                <div class="absolute inset-0 bg-gradient-to-t from-cinema-900 via-cinema-900/60 to-black/30"></div>
-                <button type="button" id="close-detail-btn" aria-label="Fermer la fiche" class="absolute top-3.5 right-4 z-10 w-9 h-9 rounded-full bg-black/60 border border-white/10 text-white flex items-center justify-center"><i class="ph-bold ph-x text-base"></i></button>
-                <div class="absolute bottom-3 left-5 right-5 flex items-end gap-3.5">
-                    <img id="detail-poster" src="" alt="Affiche" class="w-16 h-24 object-cover rounded-xl border border-white/15 bg-cinema-800 shrink-0">
-                    <div class="flex-1 min-w-0 pb-0.5">
+    <div id="detail-modal" class="modal-backdrop modal-backdrop-sheet hidden">
+        <div class="modal-sheet">
+            <div class="detail-hero">
+                <img id="detail-banner" src="" alt="" class="detail-hero-banner">
+                <div class="detail-hero-grad"></div>
+                <button type="button" id="close-detail-btn" aria-label="Fermer la fiche" class="btn-icon-round detail-close-pos">
+                    <svg class="ic ic-sm"><use href="#ic-x"></use></svg>
+                </button>
+                <div class="detail-hero-content">
+                    <div class="detail-poster-wrap">
+                        <img id="detail-poster" src="" alt="Affiche" class="detail-poster-img">
+                        <label class="detail-poster-edit" title="Changer l'affiche" aria-label="Changer l'affiche">
+                            <svg class="ic ic-xs"><use href="#ic-camera"></use></svg>
+                            <input type="file" id="detail-poster-input" accept="image/*" class="hidden">
+                        </label>
+                    </div>
+                    <div class="flex-1 min-w-0">
                         <div class="flex items-center gap-1.5 flex-wrap">
-                            <span id="detail-network" class="px-2 py-0.5 rounded-full bg-white/10 text-zinc-200 text-[10px] font-bold uppercase">Série TV</span>
-                            <span id="detail-air-status" class="hidden px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 text-[10px] font-bold"></span>
+                            <span id="detail-network" class="badge badge-neutral uppercase">Série TV</span>
+                            <span id="detail-air-status" class="badge badge-sky hidden"></span>
+                            <span id="detail-rewatch-badge" class="badge badge-emerald hidden"></span>
                         </div>
                         <h2 id="detail-title" class="text-lg font-extrabold text-white truncate mt-1">Titre</h2>
-                        <p id="detail-meta" class="text-xs text-zinc-400">Saisons • Épisodes</p>
+                        <p id="detail-meta" class="text-xs text-muted">Saisons • Épisodes</p>
                     </div>
                 </div>
             </div>
 
-            <div class="flex-1 overflow-y-auto p-5 space-y-4 no-scrollbar safe-bottom">
-                <!-- Next Episode Highlight + Minute d'arrêt -->
-                <div class="glass-card rounded-2xl p-4">
+            <div class="detail-body no-scrollbar space-y-3.5">
+                <!-- Prochain épisode + Minute d'arrêt -->
+                <div class="glass-card card-pad-md">
                     <div class="flex items-center justify-between mb-1">
-                        <span class="text-[10px] font-bold uppercase text-indigo-300">Prochain épisode</span>
-                        <span id="detail-progress-pct" class="text-xs font-extrabold text-indigo-300">0%</span>
+                        <span class="text-2xs font-bold uppercase text-accent">Prochain épisode</span>
+                        <span id="detail-progress-pct" class="text-xs font-extrabold text-accent">0%</span>
                     </div>
                     <div class="flex items-center justify-between gap-3">
                         <div class="min-w-0">
                             <div class="flex items-center gap-2 flex-wrap">
                                 <div id="detail-current-ep-code" class="text-xl font-extrabold text-white">S01 • E01</div>
-                                <span id="detail-next-airdate" class="hidden px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/30 text-[10px] font-bold text-sky-300"></span>
+                                <span id="detail-next-airdate" class="badge badge-sky hidden"></span>
                             </div>
-                            <div id="detail-current-ep-title" class="text-xs text-zinc-300 truncate mt-0.5">Épisode 1</div>
+                            <div id="detail-current-ep-title" class="text-xs text-soft truncate mt-0.5">Épisode 1</div>
                         </div>
-                        <button type="button" id="detail-next-ep-btn" class="shrink-0 px-4 py-3 rounded-xl btn-cinema text-white font-bold text-xs flex items-center gap-1.5">
-                            <i class="ph-bold ph-check"></i><span>Vu (+1 ép.)</span>
+                        <button type="button" id="detail-next-ep-btn" class="btn-cinema btn-primary btn-sm shrink-0">
+                            <svg class="ic ic-xs"><use href="#ic-check"></use></svg><span>Vu (+1 ép.)</span>
                         </button>
                     </div>
-                    <div class="w-full h-1.5 bg-cinema-950 rounded-full overflow-hidden mt-3">
-                        <div id="detail-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-300" style="width: 0%"></div>
+                    <div class="progress-track mt-3">
+                        <div id="detail-progress-bar" class="progress-fill" style="width: 0%"></div>
                     </div>
 
-                    <div id="detail-minute-section" class="mt-3.5 pt-3.5 border-t border-white/10 space-y-2.5">
+                    <!-- Bouton Rewatch (affiché quand Terminée) -->
+                    <button type="button" id="detail-rewatch-btn" class="hidden btn-secondary btn-sm w-full mt-3" style="border-color: rgba(52, 211, 153, 0.35); color: #34D399;">
+                        <svg class="ic ic-xs"><use href="#ic-repeat"></use></svg> Revoir la série (Rewatch)
+                    </button>
+
+                    <!-- Minute d'arrêt intégrée -->
+                    <div id="detail-minute-section" class="divider-top space-y-2.5">
                         <div class="flex items-center justify-between gap-2 flex-wrap">
-                            <span class="text-[11px] font-bold text-zinc-200 flex items-center gap-1.5">
-                                <i class="ph-fill ph-pause-circle text-amber-400 text-sm"></i> Arrêt en cours d'épisode
+                            <span class="text-xs font-bold text-soft flex items-center gap-1.5">
+                                <svg class="ic ic-sm text-amber"><use href="#ic-pause"></use></svg> Arrêt en cours d'épisode
                             </span>
                             <div class="flex items-center gap-2">
-                                <span id="detail-minute-badge" class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/25 text-[10px] font-bold text-amber-300">Début (0 min)</span>
-                                <button type="button" id="detail-minute-reset" class="hidden text-[10px] font-semibold text-zinc-400 hover:text-white underline">Remettre à 0</button>
+                                <span id="detail-minute-badge" class="badge badge-amber">Début (0 min)</span>
+                                <button type="button" id="detail-minute-reset" class="hidden link-btn text-2xs">Remettre à 0</button>
                             </div>
                         </div>
                         <input type="range" id="detail-minute-slider" min="0" max="60" value="0" class="minute-range">
-                        <div class="flex items-center justify-between gap-1.5">
+                        <div class="minute-step-row">
                             <div class="flex items-center gap-1">
-                                <button type="button" data-detail-minute-delta="-5" class="px-2.5 py-1.5 rounded-xl glass-pill text-[11px] font-bold text-zinc-200">-5</button>
-                                <button type="button" data-detail-minute-delta="-1" class="px-2.5 py-1.5 rounded-xl glass-pill text-[11px] font-bold text-zinc-200">-1</button>
+                                <button type="button" data-detail-minute-delta="-5" class="glass-pill step-btn">-5</button>
+                                <button type="button" data-detail-minute-delta="-1" class="glass-pill step-btn">-1</button>
                             </div>
-                            <div class="flex items-center gap-1.5 bg-cinema-950 border border-white/10 rounded-xl px-2.5 py-1">
-                                <input type="number" id="detail-minute-input" min="0" max="600" inputmode="numeric" value="0" aria-label="Minute d'arrêt" class="w-12 bg-transparent text-center text-xs font-extrabold text-white focus:outline-none">
-                                <span class="text-[11px] font-semibold text-zinc-400">min</span>
+                            <div class="flex items-center gap-1.5">
+                                <input type="number" id="detail-minute-input" min="0" max="600" inputmode="numeric" value="0" aria-label="Minute d'arrêt" class="minute-num-input">
+                                <span class="text-xs font-semibold text-muted">min</span>
                             </div>
                             <div class="flex items-center gap-1">
-                                <button type="button" data-detail-minute-delta="1" class="px-2.5 py-1.5 rounded-xl glass-pill text-[11px] font-bold text-zinc-200">+1</button>
-                                <button type="button" data-detail-minute-delta="5" class="px-2.5 py-1.5 rounded-xl glass-pill text-[11px] font-bold text-zinc-200">+5</button>
+                                <button type="button" data-detail-minute-delta="1" class="glass-pill step-btn">+1</button>
+                                <button type="button" data-detail-minute-delta="5" class="glass-pill step-btn">+5</button>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Personal Rating -->
-                <div class="glass-card rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
-                    <span class="text-xs font-bold text-zinc-300">Ma note</span>
+                <!-- Temps restant & planificateur de rattrapage (v5) -->
+                <div id="detail-catchup-box" class="box-sky hidden space-y-2">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <span class="text-xs font-bold text-sky flex items-center gap-1.5">
+                            <svg class="ic ic-sm"><use href="#ic-hourglass"></use></svg> Rattrapage & temps restant
+                        </span>
+                        <select id="detail-pace-select" aria-label="Rythme de visionnage" class="field field-compact" style="width: auto; padding: 4px 8px; font-size: 10.5px;">
+                            <option value="1">1 ép. / jour</option>
+                            <option value="2">2 ép. / jour</option>
+                            <option value="0.43">3 ép. / sem.</option>
+                        </select>
+                    </div>
+                    <p id="detail-catchup-season" class="text-xs text-white font-semibold"></p>
+                    <p id="detail-catchup-total" class="text-2xs text-muted"></p>
+                </div>
+
+                <!-- Note personnelle -->
+                <div class="glass-card card-pad-sm flex items-center justify-between gap-3">
+                    <span class="text-xs font-bold text-soft">Ma note</span>
                     <div id="detail-rating-stars" class="flex items-center gap-1" role="group" aria-label="Noter cette série">
-                        <button type="button" data-star="1" aria-label="1 étoile" class="rating-star text-xl p-0.5"><i class="ph-fill ph-star"></i></button>
-                        <button type="button" data-star="2" aria-label="2 étoiles" class="rating-star text-xl p-0.5"><i class="ph-fill ph-star"></i></button>
-                        <button type="button" data-star="3" aria-label="3 étoiles" class="rating-star text-xl p-0.5"><i class="ph-fill ph-star"></i></button>
-                        <button type="button" data-star="4" aria-label="4 étoiles" class="rating-star text-xl p-0.5"><i class="ph-fill ph-star"></i></button>
-                        <button type="button" data-star="5" aria-label="5 étoiles" class="rating-star text-xl p-0.5"><i class="ph-fill ph-star"></i></button>
+                        <button type="button" data-star="1" aria-label="1 étoile" class="rating-star"><svg class="ic ic-fill"><use href="#ic-star"></use></svg></button>
+                        <button type="button" data-star="2" aria-label="2 étoiles" class="rating-star"><svg class="ic ic-fill"><use href="#ic-star"></use></svg></button>
+                        <button type="button" data-star="3" aria-label="3 étoiles" class="rating-star"><svg class="ic ic-fill"><use href="#ic-star"></use></svg></button>
+                        <button type="button" data-star="4" aria-label="4 étoiles" class="rating-star"><svg class="ic ic-fill"><use href="#ic-star"></use></svg></button>
+                        <button type="button" data-star="5" aria-label="5 étoiles" class="rating-star"><svg class="ic ic-fill"><use href="#ic-star"></use></svg></button>
                     </div>
                 </div>
 
-                <!-- RAPPEL : PRÉCÉDEMMENT DANS LA SÉRIE -->
-                <div id="detail-recap-box" class="bg-indigo-500/10 border border-indigo-400/25 rounded-2xl p-4 space-y-2.5">
+                <!-- Rappel "Précédemment" -->
+                <div id="detail-recap-box" class="box-indigo space-y-2.5">
                     <div class="flex items-center justify-between gap-2 flex-wrap">
-                        <span class="text-xs font-extrabold text-indigo-300 flex items-center gap-1.5">
-                            <i class="ph-fill ph-clock-counter-clockwise text-base"></i> Précédemment
+                        <span class="text-xs font-extrabold text-accent flex items-center gap-1.5">
+                            <svg class="ic ic-sm"><use href="#ic-history"></use></svg> Précédemment
                         </span>
-                        <div class="flex items-center gap-1 bg-cinema-950/80 p-0.5 rounded-lg border border-white/10">
-                            <button type="button" id="recap-tab-ep" onclick="switchRecapMode('episode')" class="px-2.5 py-1 rounded-md text-[10px] font-bold btn-cinema text-white">Épisode préc.</button>
-                            <button type="button" id="recap-tab-season" onclick="switchRecapMode('season')" class="px-2.5 py-1 rounded-md text-[10px] font-bold text-zinc-400">Saison préc.</button>
+                        <div class="recap-tabs">
+                            <button type="button" id="recap-tab-ep" onclick="switchRecapMode('episode')" class="recap-tab btn-cinema">Épisode préc.</button>
+                            <button type="button" id="recap-tab-season" onclick="switchRecapMode('season')" class="recap-tab">Saison préc.</button>
                         </div>
                     </div>
                     <div id="detail-recap-heading" class="text-xs font-bold text-white"></div>
-                    <p id="detail-recap-text" class="text-xs text-zinc-300 leading-relaxed"></p>
+                    <p id="detail-recap-text" class="text-xs text-soft"></p>
                 </div>
 
-                <!-- Status / Platform / Mode -->
-                <div class="grid grid-cols-3 gap-2">
-                    <select id="detail-status" aria-label="Statut" class="w-full bg-cinema-950 border border-white/10 rounded-xl px-2.5 py-2.5 text-xs font-semibold text-white">
+                <!-- Statut / Plateforme / Mode -->
+                <div class="grid-3">
+                    <select id="detail-status" aria-label="Statut" class="field field-compact">
                         <option value="En cours">En cours</option>
                         <option value="À jour">À jour</option>
                         <option value="À voir">À voir</option>
                         <option value="En pause">En pause</option>
                         <option value="Terminée">Terminée</option>
                     </select>
-                    <select id="detail-platform" aria-label="Plateforme" class="w-full bg-cinema-950 border border-white/10 rounded-xl px-2.5 py-2.5 text-xs font-semibold text-white">
+                    <select id="detail-platform" aria-label="Plateforme" class="field field-compact">
                         <option value="Netflix">Netflix</option>
                         <option value="Prime Video">Prime Video</option>
                         <option value="Disney+">Disney+</option>
@@ -568,52 +1010,65 @@
                         <option value="Max">Max</option>
                         <option value="Autre">Autre</option>
                     </select>
-                    <select id="detail-mode" aria-label="Mode de visionnage" class="w-full bg-cinema-950 border border-white/10 rounded-xl px-2.5 py-2.5 text-xs font-semibold text-white">
+                    <select id="detail-mode" aria-label="Mode" class="field field-compact">
                         <option value="Solo">Solo</option>
                         <option value="À deux">À deux</option>
                         <option value="En famille">En famille</option>
                     </select>
                 </div>
 
-                <!-- LISTE COMPLÈTE DES SAISONS & ÉPISODES -->
+                <!-- Collections / Tags personnalisés (v5) -->
+                <div class="glass-card card-pad-sm space-y-2">
+                    <span class="text-xs font-bold text-soft flex items-center gap-1.5">
+                        <svg class="ic ic-sm text-accent"><use href="#ic-tag"></use></svg> Collections / Tags
+                    </span>
+                    <div id="detail-tags-list" class="flex flex-wrap gap-1.5"></div>
+                    <div class="flex gap-2">
+                        <input type="text" id="detail-tag-input" maxlength="24" placeholder="Ajouter un tag (ex: Culte)" class="field field-compact flex-1">
+                        <button type="button" id="detail-tag-add-btn" class="btn-secondary btn-xs shrink-0">+ Ajouter</button>
+                    </div>
+                    <div id="detail-tags-suggestions" class="flex flex-wrap gap-1.5"></div>
+                </div>
+
+                <!-- Liste complète saisons & épisodes -->
                 <div class="space-y-2.5">
                     <div class="flex items-center justify-between gap-2 flex-wrap">
-                        <span class="text-xs font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-1.5">
-                            <i class="ph-fill ph-list-checks text-indigo-400 nav-active-icon text-base"></i> Saisons & Épisodes
+                        <span class="text-xs font-bold uppercase text-soft flex items-center gap-1.5">
+                            <svg class="ic ic-sm text-accent"><use href="#ic-list"></use></svg> Saisons & Épisodes
                         </span>
                         <div class="flex items-center gap-1.5">
-                            <span id="detail-episodes-loading" class="hidden text-[10px] text-indigo-300 font-semibold">Chargement...</span>
-                            <button type="button" id="detail-refresh-eps-btn" class="hidden px-2.5 py-1 rounded-lg glass-pill text-[10px] font-bold text-zinc-300 flex items-center gap-1">
-                                <i class="ph-bold ph-arrows-clockwise"></i> Actualiser
+                            <span id="detail-episodes-loading" class="hidden text-2xs text-accent font-semibold">Chargement...</span>
+                            <button type="button" id="detail-refresh-eps-btn" class="hidden btn-secondary btn-xs">
+                                <svg class="ic ic-xs"><use href="#ic-refresh"></use></svg> Actualiser
                             </button>
-                            <button type="button" id="detail-mark-season-btn" class="px-2.5 py-1 rounded-lg glass-pill text-[10px] font-bold text-emerald-300 flex items-center gap-1">
-                                <i class="ph-bold ph-checks"></i> Toute la saison vue
+                            <button type="button" id="detail-mark-season-btn" class="btn-secondary btn-xs" style="color: #34D399;">
+                                <svg class="ic ic-xs"><use href="#ic-check-double"></use></svg> Toute la saison vue
                             </button>
                         </div>
                     </div>
-                    <div id="detail-season-pills" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
-                    <div id="detail-episodes-checklist" class="max-h-64 overflow-y-auto space-y-1.5 pr-1 no-scrollbar"></div>
+                    <div id="detail-season-pills" class="scroll-x no-scrollbar"></div>
+                    <div id="detail-episodes-checklist" class="ep-list no-scrollbar"></div>
                 </div>
 
-                <!-- Personal Notes (debounced) -->
-                <div class="bg-amber-500/[0.06] border border-amber-500/20 rounded-2xl p-3.5 space-y-2">
-                    <label for="detail-notes" class="text-xs font-bold text-amber-300 flex items-center gap-1.5">
-                        <i class="ph-fill ph-notebook"></i> Carnet de notes
+                <!-- Carnet de notes -->
+                <div class="box-amber space-y-2">
+                    <label for="detail-notes" class="text-xs font-bold text-amber flex items-center gap-1.5">
+                        <svg class="ic ic-sm"><use href="#ic-note"></use></svg> Carnet de notes
                     </label>
-                    <textarea id="detail-notes" rows="2" placeholder="Notez un repère, une scène, un personnage..." class="w-full bg-cinema-950/70 border border-amber-500/15 rounded-xl p-2.5 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-amber-400/50"></textarea>
+                    <textarea id="detail-notes" rows="2" placeholder="Notez un repère, une scène, un personnage..." class="field"></textarea>
                 </div>
 
                 <!-- Synopsis -->
                 <div id="detail-summary-box" class="hidden space-y-1">
-                    <h4 class="text-xs font-bold uppercase text-zinc-400">Synopsis</h4>
-                    <p id="detail-summary" class="text-xs text-zinc-400 leading-relaxed"></p>
+                    <h4 class="text-xs font-bold uppercase text-muted">Synopsis</h4>
+                    <p id="detail-summary" class="text-xs text-muted"></p>
                 </div>
 
-                <div class="pt-3 pb-2 border-t border-white/10 flex justify-between items-center">
-                    <button type="button" id="delete-show-btn" class="text-xs font-semibold text-rose-400 flex items-center gap-1">
-                        <i class="ph ph-trash"></i> Supprimer
+                <div class="divider-top flex justify-between items-center">
+                    <button type="button" id="delete-show-btn" class="text-xs font-semibold text-rose flex items-center gap-1.5">
+                        <svg class="ic ic-sm"><use href="#ic-trash"></use></svg> Supprimer
                     </button>
-                    <button type="button" id="save-close-detail-btn" class="px-5 py-2.5 rounded-xl glass-pill text-white text-xs font-bold">Fermer</button>
+                    <button type="button" id="save-close-detail-btn" class="btn-secondary btn-sm">Fermer</button>
                 </div>
             </div>
         </div>

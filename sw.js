@@ -1,4 +1,4 @@
-const CACHE_NAME = 'suivi-series-cache-v4';
+const CACHE_NAME = 'suivi-series-cache-v5';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -10,11 +10,7 @@ const ASSETS_TO_CACHE = [
   './icon-512.png'
 ];
 
-const CACHEABLE_EXTERNAL_HOSTS = new Set([
-  'cdn.tailwindcss.com',
-  'fonts.googleapis.com',
-  'fonts.gstatic.com',
-  'unpkg.com',
+const CACHEABLE_IMAGE_HOSTS = new Set([
   'static.tvmaze.com',
   'image.tmdb.org'
 ]);
@@ -65,7 +61,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   const isSameOrigin = url.origin === self.location.origin;
-  const isCacheableExternal = CACHEABLE_EXTERNAL_HOSTS.has(url.hostname);
+  const isCacheableImage = CACHEABLE_IMAGE_HOSTS.has(url.hostname);
 
   event.respondWith(
     fetch(req)
@@ -73,7 +69,7 @@ self.addEventListener('fetch', (event) => {
         if (
           res &&
           (res.status === 200 || res.type === 'opaque') &&
-          (isSameOrigin || isCacheableExternal)
+          (isSameOrigin || isCacheableImage)
         ) {
           const clone = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
